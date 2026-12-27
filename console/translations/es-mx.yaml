@@ -6,6 +6,7 @@ mandaditos:
   drivers: Repartidores
   whatsapp: WhatsApp
   reports: Reportes
+  settings: Configuración
 
 fleet-ops:
   operations:

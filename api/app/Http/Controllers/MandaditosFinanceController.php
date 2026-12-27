@@ -147,6 +147,7 @@ class MandaditosFinanceController extends Controller
             'day_one_at' => 'nullable|date_format:H:i',
             'day_two_at' => 'nullable|date_format:H:i|before:12:00',
             'block_at' => 'nullable|date_format:H:i',
+            'arrival_dwell_seconds' => 'nullable|integer|min:1|max:600',
         ]);
         app(MandaditosLogistics::class)->atomic($admin->company_uuid, function () use ($admin, $data) {
             $previous = $this->finance->policy($admin->company_uuid);

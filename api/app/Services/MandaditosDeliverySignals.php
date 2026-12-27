@@ -7,6 +7,14 @@ use Illuminate\Support\Facades\URL;
 
 class MandaditosDeliverySignals
 {
+    private function dwellSeconds(string $company): ?int
+    {
+        $policy = app(MandaditosFinance::class)->policy($company);
+        $raw = $policy['arrival_dwell_seconds'] ?? config('mandaditos.arrival_dwell_seconds');
+        $dwell = filter_var($raw, FILTER_VALIDATE_INT);
+        return ($dwell && $dwell >= 1) ? (int) $dwell : null;
+    }
+
     private function prepare(Order $order): void
     {
         $table = $order->getConnection()->table('mandaditos_delivery_signals');
@@ -34,8 +42,8 @@ class MandaditosDeliverySignals
             if (!$destination && $order->payload) {
                 $destination = $order->payload->waypointMarkers()->whereNull('deleted_at')->orderByDesc('order')->first()?->place?->location;
             }
-            $dwell = filter_var(config('mandaditos.arrival_dwell_seconds'), FILTER_VALIDATE_INT);
-            if (!$location || !$destination || $accuracy === null || $accuracy < 0 || $accuracy > 50 || !$dwell || $dwell < 1) {
+            $dwell = $this->dwellSeconds($driver->company_uuid);
+            if (!$location || !$destination || $accuracy === null || $accuracy < 0 || $accuracy > 50 || !$dwell) {
                 $query->update(['near_since' => null]);
                 return;
             }
@@ -68,7 +76,7 @@ class MandaditosDeliverySignals
             'tracking_url' => $active && $order->status === 'enroute'
                 ? URL::temporarySignedRoute('mandaditos.tracking', now()->addHours(2), ['id' => $order->public_id])
                 : null,
-            'dwell_seconds' => config('mandaditos.arrival_dwell_seconds'),
+            'dwell_seconds' => $this->dwellSeconds($order->company_uuid),
         ];
     }
 
