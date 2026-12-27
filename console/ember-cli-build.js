@@ -3,6 +3,9 @@
 /** eslint-disable node/no-unpublished-require */
 const EmberApp = require('ember-cli/lib/broccoli/ember-app');
 const Funnel = require('broccoli-funnel');
+const mergeTrees = require('broccoli-merge-trees');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
 const writeFile = require('broccoli-file-creator');
 const toBoolean = require('./config/utils/to-boolean');
 const intlPolyfillContext = require('./config/intl-polyfill-context');
@@ -68,14 +71,28 @@ module.exports = function (defaults) {
 
     dedupeEngineIntl(app);
 
+    // Keep the patched engine and watch the Mandaditos overrides in the sibling checkout.
+    const fleetOps = app.project.addons.find(({ name }) => name === '@fleetbase/fleetops-engine');
+    if (fleetOps) {
+        const engineSource = fleetOps.treeGenerator(path.resolve(fleetOps.root, fleetOps.options.trees.addon));
+        const localSource = new Funnel(path.resolve(__dirname, '../../fleetops/addon'), {
+            include: [
+                'components/map/leaflet-live-map.js',
+                'components/order/form/details.hbs',
+                'components/order/details/detail.hbs',
+                'components/order/details/mandaditos-next-order.{js,hbs}',
+                'components/order/details/mandaditos-delivery.{js,hbs}',
+            ],
+        });
+        fleetOps.options.trees.addon = mergeTrees([engineSource, localSource], { overwrite: true });
+    }
+
     let runtimeConfigTree;
     if (toBoolean(process.env.DISABLE_RUNTIME_CONFIG)) {
         runtimeConfigTree = writeFile('fleetbase.config.json', '{}');
     } else {
-        runtimeConfigTree = new Funnel('.', {
-            files: ['fleetbase.config.json'],
-            destDir: '/',
-        });
+        const config = readFileSync(path.join(__dirname, 'fleetbase.config.json'), 'utf8');
+        runtimeConfigTree = writeFile('fleetbase.config.json', config);
     }
 
     return app.toTree([runtimeConfigTree].filter(Boolean));

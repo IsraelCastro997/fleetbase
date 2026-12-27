@@ -1,5 +1,5 @@
 app:
-  name: Fleetbase
+  name: Mandaditos Huejuquilla
 
 common:
   new: Nuevo
@@ -342,6 +342,7 @@ common:
     descartará esos cambios. Haz clic en Continuar para proceder.
 
 resource:
+  order: Pedido
   alert: Alerta
   alerts: Alertas
   brand: Marca
@@ -591,7 +592,7 @@ auth:
       nevermind-button: No importa
 
   login:
-    title: Inicia sesión en tu cuenta
+    title: Inicia sesión en Mandaditos Huejuquilla
     no-identity-notification: ¿Olvidaste ingresar tu correo electrónico?
     no-password-notification: ¿Olvidaste ingresar tu contraseña?
     unverified-notification: Tu cuenta necesita ser verificada para continuar.

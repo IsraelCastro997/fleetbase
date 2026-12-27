@@ -52,7 +52,7 @@ function listen(server, port) {
         };
         server.once('error', onError);
         server.once('listening', onListening);
-        server.listen(port);
+        server.listen(port, process.env.SOCKETCLUSTER_BIND_HOST);
     });
 }
 

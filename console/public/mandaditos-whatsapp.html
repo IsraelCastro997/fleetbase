@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conversaciones Mandaditos</title>
+<style>body{font:16px system-ui;margin:24px;background:#f6f7f9;color:#17202a}main{max-width:1000px;margin:auto}button,input,textarea,select{font:inherit;padding:10px;margin:4px;border:1px solid #bbc4cf;border-radius:6px}button{cursor:pointer;background:white}textarea{width:90%;min-height:90px}article{padding:16px;background:white;border-radius:8px;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}label{display:block}#notice{color:#9b2020}</style></head>
+<body><main><a href="/fleet-ops">Volver a Console</a> · <a href="/mandaditos-reportes.html">Reportes</a><h1>Conversaciones Mandaditos</h1><p id="notice" role="status"></p>
+<button id="refresh">Actualizar</button><select id="list" aria-label="Conversación"></select>
+<article id="detail"></article>
+<article><h2>Atención</h2><button data-action="pause">Tomar conversación</button><button data-action="resume">Reactivar bot</button>
+<label>Mensaje o transcripción<textarea id="body"></textarea></label><button data-action="reply">Enviar respuesta</button><button data-action="transcript">Pedir confirmación de transcripción</button>
+<label>Identificador público del pedido<input id="order" placeholder="order_…"></label><button data-action="quote">Enviar cotización del pedido</button>
+<p>Prepara el pedido y cotiza su tarifa en Console antes de vincularlo.</p>
+<h2>Crear pedido desde la conversación</h2><label>Tiendas, en orden de compra<select id="stores" multiple size="5"></select></label>
+<label>Destino<select id="destination"></select></label><label>Cliente registrado, si corresponde<select id="customer"><option value="">Cliente de esta conversación</option></select></label>
+<label>Productos y cantidades confirmados<textarea id="products" placeholder='[{"name":"Leche","quantity":2}]'></textarea></label>
+<button id="extract">Preparar lista de productos</button><button id="create-order">Crear borrador del pedido</button>
+<p>Verifica cantidades y selecciona lugares registrados. Para un negocio con tarifa fija, selecciona su registro de cliente existente.</p>
+<h2>Sustitución de producto</h2><label>Descripción<input id="replacement"></label><label>Precio en centavos<input id="price" type="number" min="0" step="1"></label><label>Fotografía privada<input id="photo" type="file" accept="image/png,image/jpeg"></label><button id="substitute">Pedir aprobación de sustitución</button>
+<label>Datos corregidos del pedido, en JSON<textarea id="draft"></textarea></label><button data-action="draft">Guardar correcciones</button></article>
+<details><summary>Simulación local</summary><label>Teléfono ficticio<input id="phone" value="525500000001"></label><label>Mensaje del cliente<input id="incoming"></label><button id="simulate">Recibir mensaje de prueba</button></details>
+</main><script>
+let apiHost, token;
+const $=id=>document.getElementById(id);
+async function request(path,body){
+ const r=await fetch(apiHost+'/int/v1/mandaditos/conversations'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ const data=await r.json();if(!r.ok())throw Error(data.error||data.message||'No se pudo completar la operación');return data;
+}
+async function run(task){try{$('notice').textContent='';await task()}catch(e){$('notice').textContent=e.message}}
+async function load(){
+ const data=await request('');const selected=$('list').value;$('list').replaceChildren();
+ for(const c of data.conversations){const o=document.createElement('option');o.value=c.uuid;o.textContent=c.folio+' · '+c.phone+' · '+c.label+(c.paused?' · Atención humana':'');$('list').append(o)}
+ if([...$('list').options].some(o=>o.value===selected))$('list').value=selected;
+ await show();
+}
+async function show(){
+ if(!$('list').value)return;
+ const data=await request('/'+$('list').value);const c=data.conversation;
+ const heading=document.createElement('h2');heading.textContent=c.folio+' · '+c.step;
+ const transcript=document.createElement('pre');transcript.textContent=data.messages.map(m=>(m.direction==='in'?'Cliente':'Mandaditos')+' ['+m.status+']\n'+m.body).join('\n\n');
+ $('detail').replaceChildren(heading,transcript);$('draft').value=JSON.stringify(JSON.parse(c.draft),null,2);$('order').value=data.order_id||'';
+ for(const message of data.messages){
+  const payload=message.payload?JSON.parse(message.payload):{};
+  if(!payload.image_path&&!payload.private_path)continue;
+  const button=document.createElement('button');button.textContent='Abrir adjunto privado · mensaje '+message.id;
+  button.onclick=()=>run(async()=>{
+   const response=await fetch(apiHost+'/int/v1/mandaditos/conversations/'+c.uuid+'/media/'+message.id,{headers:{Authorization:'Bearer '+token}});
+   if(!response.ok)throw Error('No se pudo leer el adjunto');
+   const url=URL.createObjectURL(await response.blob());
+   const viewer=document.createElement(payload.image_path?'img':'audio');
+   if(payload.image_path){viewer.alt='Sustitución propuesta';viewer.style.maxWidth='100%'}else viewer.controls=true;
+   viewer.src=url;viewer.onload=()=>URL.revokeObjectURL(url);$('detail').append(viewer);
+  });$('detail').append(button);
+ }
+}
+$('refresh').onclick=()=>run(load);$('list').onchange=()=>run(show);
+document.querySelectorAll('[data-action]').forEach(button=>button.onclick=()=>run(async()=>{
+ if(!$('list').value)throw Error('Selecciona una conversación');
+ const action=button.dataset.action;const body={action};
+ if(action==='reply'||action==='transcript')body.body=$('body').value;
+ if(action==='quote')body.order_id=$('order').value;
+ if(action==='draft')body.draft=JSON.parse($('draft').value);
+ await request('/'+$('list').value,body);await load();
+}));
+$('simulate').onclick=()=>run(async()=>{await request('/simulate',{phone:$('phone').value,body:$('incoming').value});await load()});
+$('substitute').onclick=()=>run(async()=>{
+ if(!$('list').value)throw Error('Selecciona una conversación');
+ const file=$('photo').files[0];if(!file||file.size>10*1024*1024)throw Error('Selecciona una imagen PNG o JPEG de hasta 10 MB');
+ const photo=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)});
+ const price=Number($('price').value);if(!Number.isSafeInteger(price)||price<0)throw Error('Escribe el precio en centavos enteros');
+ await request('/'+$('list').value,{action:'substitution',description:$('replacement').value,price_cents:price,photo});await show();
+});
+$('extract').onclick=()=>run(async()=>{
+ const draft=JSON.parse($('draft').value);
+ const products=String(draft.products||'').split(/[\n;,]+/).map(s=>s.trim()).filter(Boolean).map(line=>{
+  const match=line.match(/^(\d+)\s*(?:x\s+)?(.+)$/i);
+  return {name:match?match[2]:line,quantity:match?Number(match[1]):1};
+ });
+ $('products').value=JSON.stringify(products,null,2);$('notice').textContent='Revisa y confirma los nombres y cantidades antes de crear el borrador.';
+});
+$('create-order').onclick=()=>run(async()=>{
+ if(!$('list').value)throw Error('Selecciona una conversación');
+ await request('/'+$('list').value,{action:'create_order',order:{
+ stores:[...$('stores').selectedOptions].map(o=>o.value),destination:$('destination').value,
+ customer:$('customer').value||null,products:JSON.parse($('products').value)}});
+ await show();$('notice').textContent='Borrador creado. Abre el pedido en Console para cotizarlo y envía aquí la cotización.';
+});
+run(async()=>{
+ const session=JSON.parse(localStorage.getItem('ember_simple_auth-session')||'{}');
+ token=session.authenticated?.token;if(!token)throw Error('Inicia sesión en Console para abrir las conversaciones.');
+ const config=await(await fetch('/fleetbase.config.json')).json();apiHost=config.API_HOST;
+ if(!apiHost)throw Error('Falta configurar API_HOST en Console');
+ const options=await request('/options');
+ for(const place of options.places){for(const id of ['stores','destination']){const option=document.createElement('option');option.value=place.public_id;option.textContent=(place.name||place.street1)+' · '+place.public_id;$(id).append(option)}}
+ for(const customer of options.customers){const option=document.createElement('option');option.value=customer.public_id;option.textContent=customer.name;$('customer').append(option)}
+ await load();
+});
+</script></body></html>

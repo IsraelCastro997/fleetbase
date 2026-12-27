@@ -1,0 +1,43 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reportes Mandaditos</title>
+<style>body{font:16px system-ui;background:#f5f6f8;color:#15212b;margin:24px}main{max-width:1150px;margin:auto}section{background:white;padding:18px;margin:16px 0;border-radius:10px}button,input,textarea{font:inherit;padding:9px;margin:4px;border:1px solid #bcc5ce;border-radius:5px}table{width:100%;border-collapse:collapse}td,th{padding:9px;text-align:left;border-bottom:1px solid #ddd}table{display:block;overflow:auto}pre{white-space:pre-wrap}#status{color:#a21d1d}.bar{background:#306bd3;height:14px;min-width:2px}label{display:inline-block}textarea{display:block;width:90%}</style></head>
+<body><main><a href="/fleet-ops">Volver a Console</a> · <a href="/mandaditos-whatsapp.html">Conversaciones</a><h1>Reportes Mandaditos</h1>
+<p id="status" role="status"></p><label>Desde<input id="from" type="date"></label><label>Hasta<input id="to" type="date"></label>
+<button id="today">Hoy</button><button id="week">Esta semana</button><button id="month">Este mes</button><button id="refresh">Consultar</button><button id="export">Descargar Excel</button>
+<section><h2>Resumen</h2><p id="summary"></p><p>Los importes con cálculo pendiente se muestran por separado.</p></section>
+<section><h2>Ganancias por día</h2><div id="chart"></div></section>
+<section><h2>Repartidores</h2><div id="drivers"></div></section>
+<section><h2>Pedidos sin aceptar en cinco minutos</h2><div id="alerts"></div></section>
+<section><h2>Pagos y comprobantes</h2><div id="payments"></div><div id="receipt"></div></section>
+<section><h2>Calificaciones</h2><div id="ratings"></div></section>
+<section><h2>Cierres diarios</h2><div id="closures"></div></section>
+<section><h2>Aviso a todos los repartidores</h2><textarea id="announcement" maxlength="1500" aria-label="Texto del aviso"></textarea><button id="send">Enviar aviso</button><p>Los repartidores lo consultan en Ganancias y deuda de Navigator.</p></section>
+</main><script>
+const $=id=>document.getElementById(id);let host,token;let announcementKey;
+const money=cents=>{const n=Math.trunc(Number(cents));const a=Math.abs(n);return(n<0?'-':'')+'$'+Math.trunc(a/100)+'.'+String(a%100).padStart(2,'0')};
+const date=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).format(value);
+async function run(fn){try{$('status').textContent='';await fn()}catch(e){$('status').textContent=e.message}}
+function query(){return new URLSearchParams({from:$('from').value,to:$('to').value})}
+async function fetchApi(path,options={}){const response=await fetch(host+'/int/v1/'+path,{...options,headers:{Authorization:'Bearer '+token,Accept:'application/json',...options.headers}});if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||data.message||'La solicitud no pudo completarse')}return response}
+function table(id,headers,rows){const t=document.createElement('table');const head=document.createElement('tr');for(const label of headers){const th=document.createElement('th');th.textContent=label;head.append(th)}t.append(head);for(const row of rows){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');if(value instanceof Node)td.append(value);else td.textContent=value??'';tr.append(td)}t.append(tr)}$(id).replaceChildren(t)}
+async function load(){
+ const data=await(await fetchApi('mandaditos/reports?'+query())).json();
+ $('summary').textContent=data.orders+' entregas · '+money(data.earnings_cents)+' de ganancia conocida · '+data.earnings_pending+' cálculos pendientes · '+money(data.receivable_cents)+' por cobrar actualmente';
+ table('drivers',['Repartidor','Entregas','Ganancia','Pendientes','Saldo'],data.drivers.map(d=>[d.name,d.orders,money(d.earnings_cents),d.pending,money(d.balance_cents)]));
+ table('alerts',['Pedido','Folio','Despachado'],data.alerts.map(a=>{const link=document.createElement('a');link.href='/fleet-ops/'+encodeURIComponent(a.public_id);link.textContent=a.public_id;return[link,a.internal_id,a.dispatched_at]}));
+ table('ratings',['Folio','Calificación','Fecha'],data.ratings.map(r=>[r.folio,r.rating,r.updated_at]));
+ table('payments',['Comprobante','Repartidor','Estado','Declarado','Verificado'],data.payments.map(p=>{
+  const button=document.createElement('button');button.textContent='Abrir foto';
+  button.onclick=()=>run(async()=>{const response=await fetchApi('mandaditos/finance/receipts/'+encodeURIComponent(p.uuid)+'/image');const url=URL.createObjectURL(await response.blob());const image=document.createElement('img');image.alt='Comprobante privado';image.style.maxWidth='100%';image.src=url;image.onload=()=>URL.revokeObjectURL(url);$('receipt').replaceChildren(image)});
+  const labels={pending:'Pendiente',reviewed:'Revisado',rejected:'Rechazado',confirmed:'Confirmado'};
+  return[button,p.driver_name,labels[p.status]||p.status,money(p.claimed_cents),p.verified_cents===null?'Pendiente':money(p.verified_cents)];
+ }));
+ $('closures').replaceChildren();for(const closing of data.closures){const details=document.createElement('details');const title=document.createElement('summary');title.textContent=closing.business_date;const pre=document.createElement('pre');const c=closing.details;pre.textContent=c.orders+' entregas · '+money(c.receivable_cents)+' por cobrar\n'+c.drivers.map(d=>d.name+' · '+d.orders+' entregas · Ganancia '+(d.earnings_cents===null?'pendiente':money(d.earnings_cents))+' · Saldo '+money(d.balance_cents)).join('\n');details.append(title,pre);$('closures').append(details)}
+ $('chart').replaceChildren();const max=Math.max(1,...data.series.map(s=>s.earnings_cents));
+ for(const day of data.series){const p=document.createElement('p');p.textContent=day.date+' · '+money(day.earnings_cents)+' · '+day.pending+' pendientes';const bar=document.createElement('div');bar.className='bar';bar.style.width=Math.max(0,100*day.earnings_cents/max)+'%';p.append(bar);$('chart').append(p)}
+}
+$('refresh').onclick=()=>run(load);
+for(const period of ['today','week','month'])$(period).onclick=()=>run(async()=>{const now=new Date();const end=date(now);const start=new Date(end+'T12:00:00');if(period==='week')start.setDate(start.getDate()-((start.getDay()+6)%7));if(period==='month')start.setDate(1);$('from').value=period==='today'?end:date(start);$('to').value=end;await load()});
+$('export').onclick=()=>run(async()=>{const response=await fetchApi('mandaditos/reports/export?'+query());const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download='mandaditos.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+$('send').onclick=()=>run(async()=>{announcementKey=announcementKey||crypto.randomUUID();const result=await(await fetchApi('mandaditos/reports/announcements',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:$('announcement').value,request_key:announcementKey})})).json();$('status').textContent='Aviso registrado para '+result.notified+' repartidores.';announcementKey=null;$('announcement').value=''});
+run(async()=>{token=JSON.parse(localStorage.getItem('ember_simple_auth-session')||'{}').authenticated?.token;if(!token)throw Error('Inicia sesión en Console');host=(await(await fetch('/fleetbase.config.json')).json()).API_HOST;if(!host)throw Error('Configura API_HOST');$('from').value=date(new Date());$('to').value=date(new Date());await load()});
+</script></body></html>

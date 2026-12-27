@@ -96,21 +96,21 @@ return [
             'host' => $redis_host,
             'password' => $redis_password,
             'port' => env('REDIS_PORT', 6379),
-            'database' => $redis_database . '_sql_cache',
+            'database' => env('REDIS_SQL_DB', $redis_database . '_sql_cache'),
         ],
 
         'cache' => [
             'host' => $redis_host,
             'password' => $redis_password,
             'port' => env('REDIS_PORT', 6379),
-            'database' => $redis_database . '_cache',
+            'database' => env('REDIS_CACHE_DB', $redis_database . '_cache'),
         ],
 
         'geocode-cache' => [
             'host' => $redis_host,
             'password' => $redis_password,
             'port' => env('REDIS_PORT', 6379),
-            'database' => $redis_database . '_geocode_cache',
+            'database' => env('REDIS_GEOCODE_CACHE_DB', $redis_database . '_geocode_cache'),
         ],
 
         'queue' => [

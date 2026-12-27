@@ -23,6 +23,7 @@
         "lint:intl": "fleetbase-intl-lint",
         "start": "ember serve",
         "start:dev": "ember serve --environment development",
+        "dev": "node --env-file=.env ./node_modules/ember-cli/bin/ember serve --environment development --host 127.0.0.1 --port 4200",
         "test": "concurrently \"npm:lint\" \"npm:test:*\" --names \"lint,test:\"",
         "test:ember": "ember test",
         "test:ember:coverage": "COVERAGE=true ember test",

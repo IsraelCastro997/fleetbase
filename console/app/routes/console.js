@@ -26,7 +26,12 @@ export default class ConsoleRoute extends Route {
         this.hookService.execute('console:before-model', this.session, this.router, transition);
 
         if (this.session.isAuthenticated) {
-            return this.session.promiseCurrentUser(transition);
+            const user = await this.session.promiseCurrentUser(transition);
+            if (!transition.isAborted) {
+                // The profile can be cached across a change made in the language menu.
+                await this.currentUser.loadLocale();
+            }
+            return user;
         }
     }
 

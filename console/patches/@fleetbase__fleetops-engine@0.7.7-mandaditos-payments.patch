@@ -1,0 +1,820 @@
+diff --git a/addon/components/order/details/proof.js b/addon/components/order/details/proof.js
+index 6897ea4337ac498b99c3e4300da2070840dc8eb4..04037736d62fe1db1a36644bfdc300d442f9fd5e 100644
+--- a/addon/components/order/details/proof.js
++++ b/addon/components/order/details/proof.js
+@@ -21,7 +21,21 @@ export default class OrderDetailsProofComponent extends Component {
+ 
+         const proofs = yield this.fetch.get(`orders/${order.id}/proofs`);
+ 
+-        this.proofs = this.#normalizeProofs(proofs);
++        const normalized = this.#normalizeProofs(proofs);
++        for (const proof of normalized) {
++            if (!proof.url) continue;
++            const url = new URL(proof.url, this.fetch.host);
++            if (!/^\/v1\/mandaditos\/evidence\/proof_[a-zA-Z0-9]+\.png$/.test(url.pathname)) continue;
++            // Private evidence must be fetched with the existing authenticated
++            // service, never by adding a bearer token to an image URL.
++            try {
++                const image = yield this.fetch.get(url.pathname.replace(/^\/v1\//, ''), { base64: true }, { namespace: 'v1' });
++                proof.url = image.uri;
++            } catch {
++                proof.url = null;
++            }
++        }
++        this.proofs = normalized;
+     }
+ 
+     @action reloadProofs() {
+@@ -50,7 +64,7 @@ export default class OrderDetailsProofComponent extends Component {
+             })
+             .map((proof) => ({
+                 ...proof,
+-                type: this.#getTypeFromRemarks(proof.remarks),
++                type: proof.type ?? this.#getTypeFromRemarks(proof.remarks),
+             }))
+             .sort((a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime());
+     }
+diff --git a/addon/controllers/operations/orders/index/details.js b/addon/controllers/operations/orders/index/details.js
+index e360b39..737b413 100644
+--- a/addon/controllers/operations/orders/index/details.js
++++ b/addon/controllers/operations/orders/index/details.js
+@@ -277,15 +277,23 @@ export default class OperationsOrdersIndexDetailsController extends Controller {
+         }
+ 
+         if (this.realtimeOrderPublicId && this.realtimeOrderPublicId !== currentOrderPublicId) {
+-            this.orderSocketEvents.stop({ public_id: this.realtimeOrderPublicId });
++            this.realtimeOrderSubscription?.stop();
++            this.realtimeOrderSubscription = null;
+         }
+ 
+         this.realtimeOrderPublicId = currentOrderPublicId;
+ 
+-        this.orderSocketEvents.start(
++        this.realtimeOrderSubscription ??= this.orderSocketEvents.start(
+             this.model,
+             async (_msg, { reloadable }) => {
+-                if (reloadable) {
++                if (reloadable && this.model?.public_id === currentOrderPublicId) {
++                    if (this.model.type === 'mandaditos') {
++                        const order = this.model;
++                        if (await this.orderSocketEvents.reloadOrder(order)) {
++                            await order.loadTrackingActivity().catch(() => {});
++                        }
++                        return;
++                    }
+                     await this.refreshDetails();
+                 }
+             },
+@@ -322,7 +330,8 @@ export default class OperationsOrdersIndexDetailsController extends Controller {
+ 
+     teardownRealtime() {
+         if (this.realtimeOrderPublicId) {
+-            this.orderSocketEvents.stop({ public_id: this.realtimeOrderPublicId });
++            this.realtimeOrderSubscription?.stop();
++            this.realtimeOrderSubscription = null;
+             this.realtimeOrderPublicId = null;
+         }
+     }
+diff --git a/addon/controllers/operations/orders/index.js b/addon/controllers/operations/orders/index.js
+index 43e0b24..55070bc 100644
+--- a/addon/controllers/operations/orders/index.js
++++ b/addon/controllers/operations/orders/index.js
+@@ -522,11 +522,6 @@ export default class OperationsOrdersIndexController extends Controller {
+         });
+     }
+ 
+-    constructor() {
+-        super(...arguments);
+-        this.orderSocketEvents.startCompany();
+-    }
+-
+     @action changeLayout(mode) {
+         this.layout = mode;
+ 
+diff --git a/addon/routes/operations/orders/index.js b/addon/routes/operations/orders/index.js
+index 48fa8c3..e2dd222 100644
+--- a/addon/routes/operations/orders/index.js
++++ b/addon/routes/operations/orders/index.js
+@@ -3,6 +3,7 @@ import { inject as service } from '@ember/service';
+ 
+ export default class OperationsOrdersIndexRoute extends Route {
+     @service store;
++    @service orderSocketEvents;
+ 
+     queryParams = {
+         page: { refreshModel: true },
+@@ -34,4 +35,15 @@ export default class OperationsOrdersIndexRoute extends Route {
+     model(params) {
+         return this.store.query('order', params);
+     }
++
++    setupController(controller, model) {
++        super.setupController(controller, model);
++        this.orderSocketEvents.startCompany(() => controller.model);
++        this.orderSocketEvents.watchTable(model);
++    }
++
++    deactivate() {
++        this.orderSocketEvents.watchTable();
++        this.orderSocketEvents.stopCompany();
++    }
+ }
+diff --git a/addon/services/order-socket-events.js b/addon/services/order-socket-events.js
+index add19fe..1904460 100644
+--- a/addon/services/order-socket-events.js
++++ b/addon/services/order-socket-events.js
+@@ -15,9 +15,10 @@ import { debug } from '@ember/debug';
+ export default class OrderSocketEventsService extends Service {
+     @service socket;
+     @service currentUser;
+-    @service hostRouter;
++    @service store;
+     @tracked subs = new Map(); // channelId -> { channel, order, onEvent, debounceMs, isActive, pumpPromise, debouncer }
+     @tracked _company = null;
++    tableSubscriptions = new Map();
+     reloadableEvents = new Set(['order.created', 'order.completed', 'waypoint.activity', 'entity.activity']);
+ 
+     start(order, onEvent, { debounceMs = 0 } = {}) {
+@@ -28,7 +29,10 @@ export default class OrderSocketEventsService extends Service {
+ 
+         // Idempotent: reuse if already running
+         let sub = this.subs.get(channelId);
+-        if (sub?.isActive) return this._handle(channelId);
++        if (sub?.isActive) {
++            sub.callbacks.add(onEvent);
++            return this._handle(channelId, onEvent);
++        }
+ 
+         const sc = this.socket.instance(); // SocketCluster client
+         const channel = sc.subscribe(channelId); // returns a Channel
+@@ -36,7 +40,7 @@ export default class OrderSocketEventsService extends Service {
+         sub = {
+             channel,
+             order,
+-            onEvent,
++            callbacks: new Set([onEvent]),
+             debounceMs,
+             isActive: true,
+             pumpPromise: null,
+@@ -55,11 +59,33 @@ export default class OrderSocketEventsService extends Service {
+             debug(`SC reconnect watcher error [${channelId}]: ${e?.message ?? e}`);
+         });
+ 
+-        return this._handle(channelId);
++        return this._handle(channelId, onEvent);
++    }
++
++    _handle(channelId, callback) {
++        return {
++            stop: () => {
++                const sub = this.subs.get(channelId);
++                sub?.callbacks.delete(callback);
++                if (sub && !sub.callbacks.size) return this.stop(channelId);
++            },
++        };
+     }
+ 
+-    _handle(channelId) {
+-        return { stop: () => this.stop(channelId) };
++    watchTable(orders = []) {
++        const visible = new Map(Array.from(orders).filter((order) => order.type === 'mandaditos' && order.public_id).map((order) => [order.public_id, order]));
++        for (const [id, handle] of this.tableSubscriptions) {
++            if (visible.has(id)) continue;
++            handle.stop();
++            this.tableSubscriptions.delete(id);
++        }
++        for (const [id, order] of visible) {
++            if (!this.tableSubscriptions.has(id)) {
++                this.tableSubscriptions.set(id, this.start(order, (_event, { reloadable }) => {
++                    if (reloadable) return this.reloadOrder(order);
++                }, { debounceMs: 250 }));
++            }
++        }
+     }
+ 
+     /* eslint-disable no-empty */
+@@ -69,6 +95,7 @@ export default class OrderSocketEventsService extends Service {
+         if (!sub) return;
+ 
+         sub.isActive = false;
++        this.subs.delete(channelId);
+ 
+         try {
+             await sub.channel.unsubscribe(); // ends the channel async iterator
+@@ -77,7 +104,7 @@ export default class OrderSocketEventsService extends Service {
+         }
+ 
+         try {
+-            sub.connectConsumer?.close(); // ✅ stop the connect listener stream
++            await sub.connectConsumer?.return();
+         } catch (_) {}
+ 
+         if (sub.debouncer) {
+@@ -85,7 +112,6 @@ export default class OrderSocketEventsService extends Service {
+             sub.debouncer = null;
+         }
+ 
+-        this.subs.delete(channelId);
+     }
+ 
+     stopAll() {
+@@ -107,12 +133,9 @@ export default class OrderSocketEventsService extends Service {
+ 
+             // SC usually auto-resubscribes; we just ensure state
+             if (current.channel.state !== 'subscribed') {
+-                try {
+-                    await current.channel.subscribe();
+-                } catch (e) {
+-                    debug(`SC resubscribe failed [${channelId}]: ${e?.message ?? e}`);
+-                }
++                current.channel.subscribe();
+             }
++            await this.notify(current, null, true);
+         }
+     }
+ 
+@@ -120,7 +143,7 @@ export default class OrderSocketEventsService extends Service {
+         const sub = this.subs.get(channelId);
+         if (!sub?.isActive) return;
+ 
+-        const { channel, order, onEvent, debounceMs } = sub;
++        const { channel, order, debounceMs } = sub;
+ 
+         if (channel.state !== 'subscribed') {
+             await channel.subscribe(); // throws if ackTimeout/auth error
+@@ -133,34 +156,34 @@ export default class OrderSocketEventsService extends Service {
+             const reloadable = this.#isReloadableEvent(output, order);
+             debug(`SC Event [${channelId}] ${output?.event} : ${JSON.stringify(output)}`);
+ 
+-            if (typeof onEvent === 'function') {
+-                if (reloadable && debounceMs > 0) {
+-                    if (current.debouncer) clearTimeout(current.debouncer);
+-                    current.debouncer = setTimeout(() => {
+-                        if (this.subs.get(channelId)?.isActive) {
+-                            onEvent(output, { order, reloadable });
+-                        }
+-                        current.debouncer = null;
+-                    }, debounceMs);
+-                } else {
+-                    await onEvent(output, { order, reloadable });
+-                }
++            if (reloadable && debounceMs > 0) {
++                if (current.debouncer) clearTimeout(current.debouncer);
++                current.debouncer = setTimeout(() => {
++                    if (this.subs.get(channelId) === current && current.isActive) this.notify(current, output, true);
++                    current.debouncer = null;
++                }, debounceMs);
++            } else {
++                await this.notify(current, output, reloadable);
+             }
+         }
+     }
+ 
++    async notify(subscription, event, reloadable) {
++        await Promise.allSettled(Array.from(subscription.callbacks, (callback) => Promise.resolve().then(() => callback?.(event, { order: subscription.order, reloadable }))));
++    }
++
+     #isReloadableEvent(output, order) {
+         const event = output?.event;
+         const data = output?.data;
+         if (!event) return false;
+ 
+-        if (event === 'order.updated' && data && order && data.status !== order.status) {
++        if (event === 'order.updated' && data && order && (order.type === 'mandaditos' ? data.id === order.public_id : data.status !== order.status)) {
+             return true;
+         }
+         return this.reloadableEvents.has(event);
+     }
+ 
+-    async startCompany() {
++    async startCompany(visibleOrders) {
+         // Already running? no-op
+         if (this._company?.isActive) return this._companyHandle();
+ 
+@@ -176,15 +199,22 @@ export default class OrderSocketEventsService extends Service {
+         const channelId = `company.${companyId}`;
+         const channel = sc.subscribe(channelId);
+ 
+-        // Auto-unsubscribe on route change
+-        const onRoute = () => this.stopCompany();
+-        this.hostRouter.on('routeWillChange', onRoute);
++        const connectConsumer = sc.listener('connect').createConsumer();
+ 
+         this._company = {
+             channel,
+             isActive: true,
+-            routeOff: () => this.hostRouter.off('routeWillChange', onRoute),
++            connectConsumer,
+         };
++        const subscription = this._company;
++        (async () => {
++            for await (const _event of connectConsumer) {
++                if (!subscription.isActive) break;
++                for (const order of visibleOrders?.() ?? []) {
++                    if (order.type === 'mandaditos') await this.reloadOrder(order);
++                }
++            }
++        })().catch((error) => debug(`[order-socket-events] company reconnect: ${error.message}`));
+ 
+         // Consume messages
+         (async () => {
+@@ -200,6 +230,14 @@ export default class OrderSocketEventsService extends Service {
+                     const { event, data } = msg || {};
+                     debug(`[order-socket-events] company event "${event}" :: ${JSON.stringify(data)}`);
+ 
++                    if (['order.updated', 'order.started', 'order.completed', 'order.driver_assigned'].includes(event) && data?.id) {
++                        const order = this.store.peekAll('order').findBy('public_id', data.id);
++                        if (order?.type === 'mandaditos') {
++                            await this.reloadOrder(order);
++                            continue;
++                        }
++                    }
++
+                     switch (event) {
+                         case 'order.driver_assigned': {
+                             // data: { id: <order_public_id>, driver_assigned: <driver_public_id> }
+@@ -240,9 +278,7 @@ export default class OrderSocketEventsService extends Service {
+             debug(`[order-socket-events] company unsubscribe error: ${e?.message ?? e}`);
+         }
+ 
+-        try {
+-            sub.routeOff?.();
+-        } catch {}
++        sub.connectConsumer.return();
+         this._company = null;
+     }
+ 
+@@ -251,6 +287,18 @@ export default class OrderSocketEventsService extends Service {
+         return { stop: () => this.stopCompany() };
+     }
+ 
++    async reloadOrder(order) {
++        if (order.isDeleted || order.isSaving) return false;
++        try {
++            // A query hydrates the existing Ember record by UUID while leaving unsaved local attributes in place.
++            await this.store.queryRecord('order', { public_id: order.public_id, single: true });
++            return true;
++        } catch (error) {
++            debug(`[order-socket-events] Reload ${order.public_id}: ${error.message}`);
++            return false;
++        }
++    }
++
+     async #ensureCompanyId() {
+         if (this.currentUser?.companyId) return this.currentUser.companyId;
+ 
+diff --git a/addon/components/driver/documents.hbs b/addon/components/driver/documents.hbs
+index 1322e8e..02ed5fd 100644
+--- a/addon/components/driver/documents.hbs
++++ b/addon/components/driver/documents.hbs
+@@ -6,6 +6,14 @@
+             {{/if}}
+         </:title>
+         <:default>
++            {{#if this.registration}}
++                <dl class="mb-4 grid gap-2 text-sm sm:grid-cols-2" data-test-mandaditos-registration>
++                    <div><dt>Fecha de nacimiento</dt><dd>{{this.registration.date_of_birth}}</dd></div>
++                    <div><dt>Vehículo</dt><dd>{{if (eq this.registration.vehicle_type "motorcycle") "Motocicleta" "Bicicleta"}}</dd></div>
++                    <div><dt>Contacto de emergencia</dt><dd>{{this.registration.emergency_name}} · {{this.registration.emergency_phone}}</dd></div>
++                    <div><dt>Términos aceptados</dt><dd>{{this.registration.terms_version}} · {{this.registration.terms_accepted_at}}</dd></div>
++                </dl>
++            {{/if}}
+             {{#if this.summary.held}}
+                 <InfoBlock @type="warning" @icon="triangle-exclamation" @text={{t "driver-documents.held"}} class="mb-3" />
+             {{/if}}
+@@ -77,4 +85,4 @@
+             </div>
+         </:default>
+     </ContentPanel>
+-{{/if}}
+\ No newline at end of file
++{{/if}}
+diff --git a/addon/components/driver/documents.js b/addon/components/driver/documents.js
+index 34f6a1f..6bc9ac8 100644
+--- a/addon/components/driver/documents.js
++++ b/addon/components/driver/documents.js
+@@ -26,6 +26,7 @@ export default class DriverDocumentsComponent extends Component {
+ 
+     @tracked documents = [];
+     @tracked summary = null;
++    @tracked registration = null;
+ 
+     constructor() {
+         super(...arguments);
+@@ -109,9 +110,10 @@ export default class DriverDocumentsComponent extends Component {
+             return;
+         }
+         try {
+-            const { documents, summary } = yield this.fetch.get(`drivers/${this.driverId}/documents`, {});
++            const { documents, summary, registration } = yield this.fetch.get(`drivers/${this.driverId}/documents`, {});
+             this.documents = documents ?? [];
+             this.summary = summary ?? null;
++            this.registration = registration ?? null;
+         } catch (error) {
+             // Nothing to review if the list cannot be read; the panel stays hidden.
+             this.documents = [];
+@@ -140,7 +142,22 @@ export default class DriverDocumentsComponent extends Component {
+     }
+ 
+     /** The review window: the file beside what it is, with Approve and Send back. */
+-    @action openReview(document, sendingBack = false) {
++    async preview(document) {
++        const url = document.file?.url;
++        const path = url ? new URL(url, this.fetch.host).pathname : '';
++        if (!/^\/v1\/mandaditos\/driver-documents\/[a-f0-9-]{36}\.png$/.test(path)) return document;
++        const image = await this.fetch.get(path.replace(/^\/v1\//, ''), { base64: true }, { namespace: 'v1' });
++        if (!image.uri?.startsWith('data:image/png;base64,')) throw new Error('No se pudo abrir el documento.');
++        return { ...document, file: { ...document.file, url: image.uri } };
++    }
++
++    @action async openReview(document, sendingBack = false) {
++        try {
++            document = await this.preview(document);
++        } catch (error) {
++            this.notifications.serverError(error);
++            return;
++        }
+         const resource = this.args.resource;
+         this.modalsManager.show('modals/driver-document-review', {
+             modalClass: 'modal-xl',
+@@ -160,6 +177,9 @@ export default class DriverDocumentsComponent extends Component {
+ 
+     @action view(document) {
+         if (document.file?.url) {
++            if (new URL(document.file.url, this.fetch.host).pathname.startsWith('/v1/mandaditos/driver-documents/')) {
++                return this.openReview({ ...document, canApprove: false, canReject: false });
++            }
+             window.open(document.file.url, '_blank', 'noopener');
+         }
+     }
+diff --git a/addon/components/order/details/detail.hbs b/addon/components/order/details/detail.hbs
+index 2383ef5..e8ed0dc 100644
+--- a/addon/components/order/details/detail.hbs
++++ b/addon/components/order/details/detail.hbs
+@@ -1,3 +1,6 @@
++{{#if (eq @resource.type 'mandaditos')}}
++    <Order::Details::MandaditosRates @order={{@resource}} />
++{{/if}}
+ <ContentPanel @title="Details" @open={{true}} @isLoading={{@isLoading}} @actionButtons={{this.actionButtons}} @wrapperClass="bordered-top">
+     <:title>
+         <div class="ml-2 flex flex-row space-x-1">
+diff --git a/addon/components/order/details/mandaditos-rates.hbs b/addon/components/order/details/mandaditos-rates.hbs
+new file mode 100644
+index 0000000..09a7728
+--- /dev/null
++++ b/addon/components/order/details/mandaditos-rates.hbs
+@@ -0,0 +1,52 @@
++<section class="p-4 space-y-3" data-test-mandaditos-rates>
++    <h3 class="font-semibold">Tarifa Mandaditos</h3>
++    {{#if this.current}}
++        <p data-test-mandaditos-rate-amount>{{this.amount}} · {{this.current.action}}</p>
++    {{/if}}
++    <form class="space-y-3" {{on "submit" this.submit}}>
++        <details open={{this.canQuote}}>
++            <summary>Datos para cotizar</summary>
++            <div class="grid grid-cols-2 gap-2">
++                {{#each this.facts as |fact|}}
++                    <label>{{fact.label}} <input type="number" min="0" step="1" name={{fact.key}} class="form-input w-full" /></label>
++                {{/each}}
++            </div>
++            {{#if this.canQuote}}
++                <button type="submit" value="quote" disabled={{this.busy}} class="btn">Cotizar</button>
++            {{else}}
++                <button type="submit" value="adjustment" disabled={{this.busy}} class="btn">Recalcular ajuste</button>
++            {{/if}}
++        </details>
++        {{#if this.current}}
++            <label class="block">Referencia de confirmación del cliente <input name="reference" maxlength="180" class="form-input w-full" /></label>
++            <button type="submit" value="confirmed" disabled={{this.busy}} class="btn">Registrar confirmación</button>
++            <label class="block">Motivo del ajuste o corrección <input name="reason" maxlength="500" class="form-input w-full" /></label>
++            <label class="block">Importe corregido
++                <select name="amount_cents" class="form-input">
++                    <option value="2500">$25</option><option value="3000">$30</option><option value="3500">$35</option>
++                    <option value="4000">$40</option><option value="4500">$45</option>
++                </select>
++            </label>
++            <button type="submit" value="correction" disabled={{this.busy}} class="btn">Corregir tarifa</button>
++        {{/if}}
++        <details>
++            <summary>Registro de negocios y reglas</summary>
++            <label class="block">ID del contacto cliente <input name="contact_id" class="form-input w-full" /></label>
++            <button type="submit" value="business" disabled={{this.busy}} class="btn">Registrar negocio</button>
++            <label class="block">Reglas completas en JSON <textarea name="rules" rows="4" class="form-input w-full"></textarea></label>
++            <p>Incluye weights para products, stores, wait_minutes, weight_grams, volume_cm3, fragile y urgent. Define cuatro minimum_scores crecientes.</p>
++            <button type="submit" value="rules" disabled={{this.busy}} class="btn">Publicar versión</button>
++        </details>
++    </form>
++    <p role="status">{{this.message}}</p>
++    {{#if this.history.length}}
++        <details>
++            <summary>Historial</summary>
++            <ul>
++                {{#each this.history as |entry|}}
++                    <li>{{entry.created_at}} · {{entry.action}} · {{entry.amount_cents}} centavos · {{entry.snapshot.reason}} {{entry.snapshot.confirmation_reference}}</li>
++                {{/each}}
++            </ul>
++        </details>
++    {{/if}}
++</section>
+diff --git a/addon/components/order/details/mandaditos-rates.js b/addon/components/order/details/mandaditos-rates.js
+new file mode 100644
+index 0000000..acec104
+--- /dev/null
++++ b/addon/components/order/details/mandaditos-rates.js
+@@ -0,0 +1,83 @@
++import Component from '@glimmer/component';
++import { tracked } from '@glimmer/tracking';
++import { service } from '@ember/service';
++import { action } from '@ember/object';
++
++const FACTS = [
++    ['products', 'Productos'], ['wait_minutes', 'Espera (minutos)'], ['weight_grams', 'Peso (gramos)'],
++    ['volume_cm3', 'Volumen (cm³)'], ['fragile', 'Frágil (0 o 1)'], ['urgent', 'Urgente (0 o 1)'],
++];
++
++export default class MandaditosRates extends Component {
++    @service fetch;
++    @tracked current;
++    @tracked history = [];
++    @tracked message = '';
++    @tracked busy = false;
++
++    get path() { return 'mandaditos/orders/' + this.args.order.id + '/rates'; }
++    get facts() { return FACTS.map(([key, label]) => ({ key, label })); }
++    get canQuote() { return !this.args.order.dispatched && !this.args.order.started; }
++    get amount() {
++        if (!this.current) return '';
++        const cents = this.current.amount_cents;
++        return `$${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')} MXN`;
++    }
++
++    constructor() {
++        super(...arguments);
++        this.load();
++    }
++
++    async load() {
++        try {
++            const result = await this.fetch.get(this.path);
++            this.current = result.current;
++            this.history = result.history;
++        } catch {
++            this.message = 'No se pudo consultar la tarifa.';
++        }
++    }
++
++    @action async submit(event) {
++        event.preventDefault();
++        const data = new FormData(event.currentTarget);
++        const operation = event.submitter.value;
++        this.busy = true;
++        this.message = '';
++        try {
++            if (operation === 'rules') {
++                const rules = JSON.parse(data.get('rules'));
++                const saved = await this.fetch.post('mandaditos/rate-rules', rules);
++                this.message = 'Versión publicada ' + saved.version;
++                return;
++            }
++            if (operation === 'business') {
++                await this.fetch.post('mandaditos/registered-businesses', { contact_id: data.get('contact_id') });
++                this.message = 'Negocio registrado.';
++                return;
++            }
++            const payload = { action: operation };
++            if (operation === 'quote' || operation === 'adjustment') {
++                payload.facts = Object.fromEntries(FACTS.map(([key]) => [key, data.get(key)]).filter(([, value]) => value !== ''));
++            }
++            if (operation === 'adjustment' || operation === 'correction') payload.reason = data.get('reason');
++            if (operation === 'confirmed' || operation === 'correction') payload.expected_id = this.current?.id;
++            if (operation === 'confirmed') payload.reference = data.get('reference');
++            if (operation === 'correction') payload.amount_cents = data.get('amount_cents');
++            const fingerprint = JSON.stringify(payload);
++            if (this.lastPayload !== fingerprint) {
++                this.lastPayload = fingerprint;
++                this.requestKey = globalThis.crypto.randomUUID();
++            }
++            await this.fetch.post(this.path, { ...payload, request_key: this.requestKey });
++            this.lastPayload = null;
++            await this.load();
++            this.message = 'Tarifa guardada.';
++        } catch (error) {
++            this.message = error?.errors?.[0] || error?.message || 'La operación no se pudo completar.';
++        } finally {
++            this.busy = false;
++        }
++    }
++}
+diff --git a/app/components/order/details/mandaditos-rates.js b/app/components/order/details/mandaditos-rates.js
+new file mode 100644
+index 0000000..1ba7cf2
+--- /dev/null
++++ b/app/components/order/details/mandaditos-rates.js
+@@ -0,0 +1 @@
++export { default } from '@fleetbase/fleetops-engine/components/order/details/mandaditos-rates';
+diff --git a/addon/components/driver/details.hbs b/addon/components/driver/details.hbs
+index 2bebded..a52d065 100644
+--- a/addon/components/driver/details.hbs
++++ b/addon/components/driver/details.hbs
+@@ -58,6 +58,7 @@
+         </div>
+     </ContentPanel>
+     <Driver::Documents @resource={{@resource}} />
++    <Driver::MandaditosFinance @driver={{@resource}} />
+     <Driver::Devices @resource={{@resource}} />
+     <CustomField::Yield @subject={{@resource}} @viewMode={{true}} @wrapperClass="bordered-top" />
+ 
+diff --git a/addon/components/driver/mandaditos-finance.hbs b/addon/components/driver/mandaditos-finance.hbs
+new file mode 100644
+index 0000000..bb098e2
+--- /dev/null
++++ b/addon/components/driver/mandaditos-finance.hbs
+@@ -0,0 +1,93 @@
++{{#if this.record}}
++    <section class="space-y-3 p-4" data-test-mandaditos-finance>
++        <h3 class="font-semibold">Finanzas Mandaditos</h3>
++        <p data-test-finance-balance>Saldo pendiente {{this.balance}}</p>
++        {{#if this.record.summary.blocked}}<p>Bloqueado por deuda vencida</p>{{/if}}
++        <details>
++            <summary>Movimientos y cierres diarios</summary>
++            <ul>
++                {{#each this.record.summary.movements as |row|}}
++                    <li>{{row.created_at}} · {{row.kind}} · deuda {{row.debt_cents}} · productos {{row.products_cents}} · efectivo {{row.cash_cents}} · tarifa {{row.rate_cents}} · ganancia {{row.earnings_cents}} (centavos)</li>
++                {{/each}}
++            </ul>
++            <h4>Cierres de la organización</h4>
++            {{#each this.record.closures as |day|}}
++                <details><summary>{{day.business_date}}</summary><pre class="whitespace-pre-wrap">{{day.snapshot}}</pre></details>
++            {{/each}}
++            <form {{on "submit" this.submit}} class="space-y-2">
++                <label class="block">Corrección de deuda (centavos con signo) <input name="delta_cents" type="number" step="1" class="form-input" /></label>
++                <label class="block">Motivo de corrección <input name="reason" class="form-input" /></label>
++                <button type="submit" value="correction" disabled={{this.busy}}>Registrar corrección</button>
++            </form>
++        </details>
++        <details>
++            <summary>Cuentas bancarias</summary>
++            <form {{on "submit" this.submit}} class="space-y-2">
++                <label class="block">Banco <input name="bank" class="form-input" /></label>
++                <label class="block">Titular <input name="holder" class="form-input" /></label>
++                <label class="block">CLABE o número de tarjeta <input name="destination" inputmode="numeric" class="form-input" /></label>
++                <button type="submit" value="create" disabled={{this.busy}}>Registrar cuenta</button>
++            </form>
++            {{#each this.record.accounts as |account|}}
++                <form {{on "submit" this.submit}} class="space-x-2 border-t py-2" data-test-finance-account>
++                    <input type="hidden" name="account_uuid" value={{account.uuid}} />
++                    <span>{{account.bank}} · {{account.holder}} · {{account.destination}}</span>
++                    {{#if (eq account.uuid this.record.primary_account_uuid)}}<strong>Principal</strong>{{/if}}
++                    {{#if account.active}}
++                        <button type="submit" value="primary" disabled={{this.busy}}>Hacer principal</button>
++                        <button type="submit" value="deactivate" disabled={{this.busy}}>Desactivar</button>
++                    {{else}}
++                        <button type="submit" value="activate" disabled={{this.busy}}>Activar</button>
++                    {{/if}}
++                </form>
++            {{/each}}
++        </details>
++        <details>
++            <summary>Política financiera</summary>
++            <form {{on "submit" this.submit}} class="space-y-2">
++                <label class="block">Ganancia sobre la tarifa (puntos base) <input name="earnings_basis_points" type="number" min="0" max="10000" value={{this.record.policy.earnings_basis_points}} class="form-input" /></label>
++                <label class="block">Hora del aviso del día 1 <input name="day_one_at" type="time" value={{this.record.policy.day_one_at}} class="form-input" /></label>
++                <label class="block">Hora matutina del aviso del día 2 <input name="day_two_at" type="time" value={{this.record.policy.day_two_at}} class="form-input" /></label>
++                <label class="block">Hora del bloqueo después del día 2 <input name="block_at" type="time" value={{this.record.policy.block_at}} class="form-input" /></label>
++                <button type="submit" value="policy" disabled={{this.busy}}>Guardar política</button>
++            </form>
++        </details>
++        <details open>
++            <summary>Comprobantes</summary>
++            {{#each this.record.receipts as |receipt|}}
++                <form {{on "submit" this.submit}} class="space-y-2 border-t py-2" data-test-finance-receipt>
++                    <input type="hidden" name="receipt_uuid" value={{receipt.uuid}} />
++                    <p>{{receipt.status}} · {{receipt.claimed_cents}} centavos · {{receipt.created_at}}</p>
++                    <button type="button" {{on "click" (fn this.openReceipt receipt.uuid)}}>Ver foto privada</button>
++                    {{#if (eq receipt.status "pending")}}
++                        <label class="block">Importe leído (centavos) <input type="number" name="verified_cents" class="form-input" /></label>
++                        <label class="block">Cuenta destino leída <input name="destination" class="form-input" /></label>
++                        <button type="submit" value="review" disabled={{this.busy}}>Validar comprobante</button>
++                    {{/if}}
++                    {{#if (eq receipt.status "reviewed")}}
++                        <label class="block">Referencia del abono en banca <input name="bank_reference" class="form-input" /></label>
++                        <label class="block"><input type="checkbox" name="bank_credit_verified" value="1" /> Verifiqué el abono efectivo en la cuenta bancaria</label>
++                        <button type="submit" value="confirm" disabled={{this.busy}}>Confirmar pago recibido</button>
++                    {{/if}}
++                    {{#if (or (eq receipt.status "pending") (eq receipt.status "reviewed"))}}
++                        <label class="block">Motivo de devolución <input name="note" class="form-input" /></label>
++                        <button type="submit" value="reject" disabled={{this.busy}}>Devolver comprobante</button>
++                    {{/if}}
++                </form>
++            {{/each}}
++        </details>
++        {{#if this.preview}}
++            <img src={{this.preview}} alt="Comprobante de pago" width="340" />
++            {{#if this.reading}}
++                <div data-test-finance-ocr>
++                    <p>Lectura preliminar. Compárala con la fotografía.</p>
++                    {{#if this.reading.amount_cents}}<p>Importe sugerido {{this.reading.amount_cents}} centavos</p>{{/if}}
++                    {{#if this.reading.destination}}<p>Destino sugerido {{this.reading.destination}}</p>{{/if}}
++                    {{#if this.reading.matches}}<p>Los datos sugeridos coinciden con importe y destino.</p>{{/if}}
++                </div>
++            {{/if}}
++            <button type="button" {{on "click" this.closeReceipt}}>Cerrar foto</button>
++        {{/if}}
++        <p role="status">{{this.message}}</p>
++    </section>
++{{/if}}
+diff --git a/addon/components/driver/mandaditos-finance.js b/addon/components/driver/mandaditos-finance.js
+new file mode 100644
+index 0000000..f059fb8
+--- /dev/null
++++ b/addon/components/driver/mandaditos-finance.js
+@@ -0,0 +1,82 @@
++import Component from '@glimmer/component';
++import { tracked } from '@glimmer/tracking';
++import { service } from '@ember/service';
++import { action } from '@ember/object';
++
++const ROOT = 'mandaditos/finance';
++
++export default class MandaditosFinance extends Component {
++    @service fetch;
++    @tracked record;
++    @tracked message = '';
++    @tracked preview = '';
++    @tracked reading;
++    @tracked busy = false;
++
++    constructor() {
++        super(...arguments);
++        this.load();
++    }
++
++    get balance() {
++        const cents = this.record?.summary?.balance_cents ?? 0;
++        return `$${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')} MXN`;
++    }
++
++    async load() {
++        try { this.record = await this.fetch.get(ROOT, { driver_id: this.args.driver.id }); }
++        catch { this.record = null; }
++    }
++
++    @action async openReceipt(id) {
++        try {
++            this.reading = null;
++            const response = await this.fetch.get(ROOT + '/receipts/' + id + '/image');
++            this.preview = response.uri;
++            this.reading = response.reading;
++        }
++        catch (error) { this.message = error.message; }
++    }
++
++    @action closeReceipt() { this.preview = ''; this.reading = null; }
++
++    @action async submit(event) {
++        event.preventDefault();
++        this.busy = true;
++        this.message = '';
++        const data = new FormData(event.currentTarget);
++        const fields = Object.fromEntries([...data].filter(([, value]) => value !== ''));
++        const action = event.submitter.value;
++        let endpoint;
++        let payload;
++        try {
++            if (action === 'policy') {
++                endpoint = ROOT + '/policy';
++                payload = fields;
++            } else if (action === 'correction') {
++                endpoint = ROOT + '/drivers/' + this.args.driver.id + '/correction';
++                const signature = JSON.stringify(fields);
++                if (signature !== this.lastCorrection) {
++                    this.lastCorrection = signature;
++                    this.requestKey = globalThis.crypto.randomUUID();
++                }
++                payload = { ...fields, request_key: this.requestKey };
++            } else if (['review', 'reject', 'confirm'].includes(action)) {
++                endpoint = ROOT + '/receipts/' + fields.receipt_uuid + '/review';
++                delete fields.receipt_uuid;
++                payload = { ...fields, action };
++            } else {
++                endpoint = ROOT + '/bank';
++                payload = { ...fields, action };
++            }
++            await this.fetch.post(endpoint, payload);
++            if (action === 'correction') this.lastCorrection = null;
++            await this.load();
++            this.message = 'Operación registrada.';
++        } catch (error) {
++            this.message = error.errors?.[0] || error.message || 'No se pudo registrar la operación.';
++        } finally {
++            this.busy = false;
++        }
++    }
++}
+diff --git a/app/components/driver/mandaditos-finance.js b/app/components/driver/mandaditos-finance.js
+new file mode 100644
+index 0000000..f57c10e
+--- /dev/null
++++ b/app/components/driver/mandaditos-finance.js
+@@ -0,0 +1 @@
++export { default } from '@fleetbase/fleetops-engine/components/driver/mandaditos-finance';

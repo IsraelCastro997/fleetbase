@@ -19,6 +19,8 @@ module('Unit | Service | intl', function (hooks) {
         assert.deepEqual(withFallbackLocale(['en_us']), ['en_us']);
         assert.deepEqual(withFallbackLocale(['de-de', 'en-us']), ['de-de', 'en-us']);
         assert.deepEqual(withFallbackLocale(undefined), ['en-us']);
+        assert.deepEqual(withFallbackLocale('es-MX'), ['es-MX', 'es-es', 'es-pa', 'en-us']);
+        assert.deepEqual(withFallbackLocale(['es-pa', 'en-US']), ['es-pa', 'es-mx', 'es-es', 'en-US']);
     });
 
     test('setLocale adds the fallback and keeps the primary locale', function (assert) {

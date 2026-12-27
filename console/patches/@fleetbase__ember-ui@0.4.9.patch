@@ -1,0 +1,13 @@
+diff --git a/index.js b/index.js
+index cea35e32350b8f6ee4be3127c3bc624dd1a411e9..4d7e37c6de3448a2755eedde231301150ea86cee 100644
+--- a/index.js
++++ b/index.js
+@@ -113,7 +113,7 @@ module.exports = {
+     },
+ 
+     treeForIntlTelInput: function () {
+-        const intlTelInputPath = path.dirname(require.resolve('intl-tel-input')).replace(/build\/js$/, '');
++        const intlTelInputPath = path.resolve(path.dirname(require.resolve('intl-tel-input')), '..', '..');
+         const trees = [
+             new Funnel(`${intlTelInputPath}/build/js`, {
+                 include: ['utils.js'],

@@ -15,6 +15,12 @@ const normalize = (locale) => String(locale).trim().toLowerCase().replace(/_/g, 
  */
 export function withFallbackLocale(locale) {
     const locales = (Array.isArray(locale) ? locale : [locale]).filter(Boolean);
+    const normalized = locales.map(normalize);
+    if (normalized[0]?.startsWith('es-')) {
+        const englishIndex = normalized.indexOf(FALLBACK_LOCALE);
+        const spanishCatalogs = ['es-mx', 'es-es', 'es-pa'].filter((entry) => !normalized.includes(entry));
+        locales.splice(englishIndex === -1 ? locales.length : englishIndex, 0, ...spanishCatalogs);
+    }
 
     return locales.some((entry) => normalize(entry) === FALLBACK_LOCALE) ? locales : [...locales, FALLBACK_LOCALE];
 }

@@ -15,7 +15,9 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('inspire')->hourly();
+        $schedule->command('mandaditos:finance-tick')->everyMinute()->withoutOverlapping();
+        $schedule->command('mandaditos:conversation-tick')->everyMinute()->withoutOverlapping();
+        $schedule->command('mandaditos:admin-tick')->everyMinute()->withoutOverlapping();
     }
 
     /**

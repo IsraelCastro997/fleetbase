@@ -34,7 +34,26 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        //
+        $this->app->singleton(\App\Services\MandaditosLogistics::class);
+        $this->app->bind(\Fleetbase\FleetOps\Http\Controllers\Api\v1\DriverOnboardController::class, \App\Http\Controllers\MandaditosDriverOnboardController::class);
+        $this->app->bind(\Fleetbase\FleetOps\Http\Controllers\Api\v1\DriverDocumentController::class, \App\Http\Controllers\MandaditosDriverDocumentController::class);
+        $this->app->bind(\Fleetbase\FleetOps\Http\Controllers\Api\v1\CustomerController::class, \App\Http\Controllers\MandaditosCustomerController::class);
+        $this->app->bind(\Fleetbase\Http\Middleware\LogApiRequests::class, \App\Http\Middleware\ProtectsPhotoRequestLogs::class);
+        $this->app->bind(\Fleetbase\Http\Controllers\Api\v1\FileController::class, \App\Http\Controllers\MandaditosFileController::class);
+        $this->app->bind(\Fleetbase\Http\Controllers\Internal\v1\FileController::class, \App\Http\Controllers\MandaditosAdminFileController::class);
+        $this->app->bind(\Fleetbase\FleetOps\Http\Controllers\Api\v1\DriverController::class, \App\Http\Controllers\MandaditosDriverController::class);
+        $this->app->bind(\Fleetbase\FleetOps\Http\Controllers\Internal\v1\DriverController::class, \App\Http\Controllers\MandaditosAdminDriverController::class);
+        $this->app->bind(\Fleetbase\FleetOps\Http\Controllers\Api\v1\OrderWaypointRequestController::class, \App\Http\Controllers\MandaditosWaypointRequestController::class);
+        $this->app->bind(\Fleetbase\FleetOps\Observers\OrderObserver::class, \App\Observers\MandaditosOrderObserver::class);
+        $this->app->bind(\Fleetbase\FleetOps\Observers\ManifestOrderObserver::class, \App\Observers\MandaditosManifestOrderObserver::class);
+        $this->app->bind(
+            \Fleetbase\FleetOps\Http\Controllers\Api\v1\OrderController::class,
+            \App\Http\Controllers\MandaditosOrderController::class
+        );
+        $this->app->bind(
+            \Fleetbase\FleetOps\Http\Controllers\Internal\v1\OrderController::class,
+            \App\Http\Controllers\MandaditosAdminOrderController::class
+        );
     }
 
     /**
@@ -44,8 +63,115 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
+        $reports = \App\Http\Controllers\MandaditosReportsController::class;
+        \Illuminate\Support\Facades\Route::prefix('int/v1/mandaditos/reports')->middleware('fleetbase.protected')->group(function () use ($reports) {
+            \Illuminate\Support\Facades\Route::get('/', [$reports, 'show']);
+            \Illuminate\Support\Facades\Route::get('export', [$reports, 'export']);
+            \Illuminate\Support\Facades\Route::post('announcements', [$reports, 'announce']);
+        });
+        $whatsapp = \App\Http\Controllers\MandaditosWhatsAppWebhookController::class;
+        \Illuminate\Support\Facades\Route::get('mandaditos/whatsapp/webhook', [$whatsapp, 'verify'])->middleware('throttle:120,1');
+        \Illuminate\Support\Facades\Route::post('mandaditos/whatsapp/webhook', [$whatsapp, 'receive'])->middleware('throttle:120,1');
+        $conversations = \App\Http\Controllers\MandaditosConversationsController::class;
+        \Illuminate\Support\Facades\Route::prefix('int/v1/mandaditos/conversations')->middleware('fleetbase.protected')
+            ->group(function () use ($conversations) {
+                \Illuminate\Support\Facades\Route::get('/', [$conversations, 'index']);
+                \Illuminate\Support\Facades\Route::get('options', [$conversations, 'options']);
+                \Illuminate\Support\Facades\Route::get('{id}/media/{message}', [$conversations, 'media']);
+                \Illuminate\Support\Facades\Route::post('simulate', [$conversations, 'simulate']);
+                \Illuminate\Support\Facades\Route::get('{id}', [$conversations, 'show']);
+                \Illuminate\Support\Facades\Route::post('{id}', [$conversations, 'change']);
+            });
+        $signals = \App\Http\Controllers\MandaditosDeliverySignalsController::class;
+        \Illuminate\Support\Facades\Route::match(['get', 'post'], 'int/v1/mandaditos/orders/{id}/signals', [$signals, 'order'])
+            ->middleware('fleetbase.protected');
+        \Illuminate\Support\Facades\Route::match(['get', 'post'], 'v1/mandaditos/orders/{id}/signals', [$signals, 'order'])
+            ->middleware('fleetbase.api');
+        \Illuminate\Support\Facades\Route::get('mandaditos/tracking/{id}', [$signals, 'tracking'])
+            ->middleware('throttle:60,1')->name('mandaditos.tracking');
         $this->configureOutboundHttpLogging();
         $this->configureTransactionTripwire();
+
+        $finance = \App\Http\Controllers\MandaditosFinanceController::class;
+        config(['filesystems.disks.mandaditos_payment_receipts' => ['driver' => 'local',
+            'root' => storage_path('app/mandaditos-payment-receipts'), 'visibility' => 'private', 'throw' => true]]);
+        \Illuminate\Support\Facades\Route::prefix('int/v1/mandaditos/finance')->middleware('fleetbase.protected')->group(function () use ($finance) {
+            \Illuminate\Support\Facades\Route::get('/', [$finance, 'adminOverview']);
+            \Illuminate\Support\Facades\Route::post('bank', [$finance, 'bank']);
+            \Illuminate\Support\Facades\Route::post('policy', [$finance, 'policy']);
+            \Illuminate\Support\Facades\Route::post('drivers/{id}/correction', [$finance, 'correct']);
+            \Illuminate\Support\Facades\Route::get('receipts/{id}/image', [$finance, 'image']);
+            \Illuminate\Support\Facades\Route::post('receipts/{id}/review', [$finance, 'review']);
+        });
+        \Illuminate\Support\Facades\Route::prefix('v1/mandaditos/finance')->middleware('fleetbase.api')->group(function () use ($finance) {
+            \Illuminate\Support\Facades\Route::get('/', [$finance, 'driverOverview']);
+            \Illuminate\Support\Facades\Route::get('offers/{id}', [$finance, 'offer']);
+            \Illuminate\Support\Facades\Route::post('orders/{id}/cash', [$finance, 'cash']);
+            \Illuminate\Support\Facades\Route::post('receipts', [$finance, 'upload']);
+            \Illuminate\Support\Facades\Route::get('receipts/{id}/image', [$finance, 'image']);
+        });
+
+        $rateController = \App\Http\Controllers\MandaditosRateController::class;
+        \Illuminate\Support\Facades\Route::prefix('int/v1/mandaditos')->middleware('fleetbase.protected')->group(function () use ($rateController) {
+            \Illuminate\Support\Facades\Route::match(['get', 'post'], 'rate-rules', [$rateController, 'rules']);
+            \Illuminate\Support\Facades\Route::post('registered-businesses', [$rateController, 'register']);
+            \Illuminate\Support\Facades\Route::match(['get', 'post'], 'orders/{id}/rates', [$rateController, 'order']);
+            \Illuminate\Support\Facades\Route::match(['get', 'put'], 'orders/{id}/next', [\App\Http\Controllers\MandaditosNextOrderController::class, 'showOrChange']);
+        });
+        \Illuminate\Support\Facades\Route::match(['get', 'post'], '/v1/mandaditos/orders/{id}/rates', [$rateController, 'order'])
+            ->middleware('fleetbase.api');
+
+        \Fleetbase\FleetOps\Support\AdhocDispatch\AdhocDispatch::register('broadcast', \App\Support\MandaditosBroadcastStrategy::class);
+
+        \Illuminate\Support\Facades\Bus::map([
+            \Fleetbase\FleetOps\Jobs\FinalizeApiOrderCreation::class => \App\Jobs\FinalizeMandaditosOrder::class,
+            \Fleetbase\FleetOps\Jobs\FinalizeInternalOrderCreation::class => \App\Jobs\FinalizeMandaditosOrder::class,
+        ]);
+        \Illuminate\Support\Facades\Bus::pipeThrough([\App\Support\MandaditosJobTransaction::class]);
+
+        if ($this->app->environment(['local', 'testing', 'development']) && !config('mandaditos.external_notifications')) {
+            Event::listen(\Illuminate\Notifications\Events\NotificationSending::class, function ($event) {
+                $order = $event->notification->order ?? null;
+                if ($order instanceof \Fleetbase\FleetOps\Models\Order && $order->type === 'mandaditos' &&
+                    !in_array($event->channel, ['broadcast', 'database', \Fleetbase\FleetOps\Notifications\Channels\DriverInboxChannel::class], true)) {
+                    // The local MVP keeps in-app alerts without requiring FCM,
+                    // APNs or mail to complete a committed logistics operation.
+                    return false;
+                }
+            });
+        }
+
+        config(['filesystems.disks.mandaditos_evidence' => [
+            'driver' => 'local', 'root' => storage_path('app/mandaditos-evidence'),
+            'url' => rtrim(config('app.url'), '/') . '/v1/mandaditos/evidence',
+            'visibility' => 'private', 'throw' => true,
+        ]]);
+        \Illuminate\Support\Facades\Route::get('/v1/mandaditos/evidence/{id}',
+            fn ($id) => app(\App\Services\MandaditosEvidence::class)->show($id))->middleware('fleetbase.api');
+
+        config(['filesystems.disks.mandaditos_driver_documents' => [
+            'driver' => 'local', 'root' => storage_path('app/mandaditos-driver-documents'),
+            'url' => rtrim(config('app.url'), '/').'/v1/mandaditos/driver-documents',
+            'visibility' => 'private', 'throw' => true,
+        ]]);
+        \Illuminate\Support\Facades\Route::get('/v1/mandaditos/driver-documents/{path}',
+            fn (\Illuminate\Http\Request $request, string $path) => app(\App\Services\MandaditosDriverDocuments::class)->show($path, $request))
+            ->middleware('fleetbase.api');
+
+        \Fleetbase\FleetOps\Support\DriverMatching::addFilter('mandaditos', function ($query, $order) {
+            if ($order->type === 'mandaditos') {
+                app(\App\Services\MandaditosLogistics::class)->filterEligible($query, $order->company_uuid);
+            }
+        });
+
+        if (DIRECTORY_SEPARATOR === '\\') {
+            $provider = $this->app->getProvider(\Fleetbase\FleetOps\Providers\FleetOpsServiceProvider::class);
+            if ($provider) {
+                // Core's package discovery parses Unix path separators.
+                $source = dirname((new \ReflectionClass($provider))->getFileName(), 2);
+                $provider->registerExpansionsFrom($source . '/Expansions', 'Fleetbase\\FleetOps\\Expansions\\');
+            }
+        }
     }
 
     /**

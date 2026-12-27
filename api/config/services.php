@@ -52,6 +52,6 @@ return [
 
     'google_maps' => [
         'locale' => env('GOOGLE_MAPS_LOCALE', 'us'),
-        'api_key' => env('GOOGLE_MAPS_API_KEY'),
+        'api_key' => env('GOOGLE_MAPS_API_KEY', ''),
     ]
 ];
