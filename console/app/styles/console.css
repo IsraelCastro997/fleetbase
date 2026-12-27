@@ -145,6 +145,15 @@ body.fleetbase-console .snm-dropdown-card-wrap {
     border-color: rgba(251, 191, 36, 0.55);
 }
 
+/* Ocultar secciones técnicas / módulos de Fleetbase que no aplican a Mandaditos */
+.content-panel:has(.metadata-viewer),
+header a[href*="/storefront"],
+header a[href*="/developers"],
+header a[href*="/iam"],
+header a[href*="/ledger"] {
+    display: none !important;
+}
+
 body.fleetbase-console .snm-dropdown-card {
     height: 100%;
     min-height: 84px;
