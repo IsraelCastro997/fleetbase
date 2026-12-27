@@ -147,6 +147,9 @@ body.fleetbase-console .snm-dropdown-card-wrap {
 
 /* Ocultar secciones técnicas / módulos de Fleetbase que no aplican a Mandaditos */
 .content-panel:has(.metadata-viewer),
+.content-panel:has(.metadata-editor),
+.content-panel:has(input[placeholder="Filter keys..."]),
+.content-panel:has(input[placeholder="0-100"]),
 header a[href*="/storefront"],
 header a[href*="/developers"],
 header a[href*="/iam"],
