@@ -153,7 +153,11 @@ body.fleetbase-console .snm-dropdown-card-wrap {
 .content-panel:has(.metadata-viewer),
 .content-panel:has(.metadata-editor),
 .snm-more-btn,
-.snm-customise-btn {
+.snm-customise-btn,
+.snm-item[href*="/storefront"],
+.snm-item[href*="/developers"],
+.snm-item[href*="/iam"],
+.snm-item[href*="/ledger"] {
     display: none !important;
 }
 
