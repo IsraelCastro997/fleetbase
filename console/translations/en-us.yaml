@@ -7,6 +7,13 @@ mandaditos:
   whatsapp: WhatsApp
   reports: Reports
 
+fleet-ops:
+  operations:
+    orders:
+      index:
+        view:
+          update-success: Order updated successfully.
+
 common:
   search-input: Search...
   new: New
