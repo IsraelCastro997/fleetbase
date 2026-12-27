@@ -27,6 +27,14 @@ export default class ConsoleController extends Controller {
         return dasherize(this.router.currentRouteName.replace(/\./g, ' '));
     }
 
+    get visibleMenuItems() {
+        const hidden = new Set(['storefront', 'developers', 'iam', 'ledger']);
+        return (this.menuItems ?? []).filter((item) => {
+            const key = String(item?.route ?? item?.slug ?? item?.title ?? '').toLowerCase();
+            return ![...hidden].some((h) => key.includes(h));
+        });
+    }
+
     /**
      * Action handler.
      *
