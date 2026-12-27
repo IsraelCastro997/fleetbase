@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use Fleetbase\FleetOps\Models\Order;
+use Fleetbase\FleetOps\Models\Proof;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
 class MandaditosDeliverySignals
@@ -68,6 +70,30 @@ class MandaditosDeliverySignals
         $active = $order->started && !in_array($order->status, MandaditosLogistics::TERMINAL, true);
         $signals = $order->getConnection()->table('mandaditos_delivery_signals')->where('order_uuid', $order->uuid)
             ->where('driver_uuid', $order->driver_assigned_uuid)->first();
+        $proofs = Proof::withoutGlobalScopes()
+            ->with('file')
+            ->where('company_uuid', $order->company_uuid)
+            ->where('order_uuid', $order->uuid)
+            ->whereNull('deleted_at')
+            ->orderBy('created_at')
+            ->get()
+            ->map(function (Proof $proof) {
+                $file = $proof->file;
+                $uri = null;
+                if ($file && $file->disk === 'mandaditos_evidence' && $file->path && Storage::disk('mandaditos_evidence')->exists($file->path)) {
+                    $uri = 'data:image/png;base64,' . base64_encode(Storage::disk('mandaditos_evidence')->get($file->path));
+                }
+                return [
+                    'id' => $proof->public_id,
+                    'label' => $proof->remarks ?: 'Evidencia',
+                    'activity_code' => $proof->data['activity_code'] ?? null,
+                    'captured_at' => $proof->data['captured_at'] ?? optional($proof->created_at)->toIso8601String(),
+                    'data_uri' => $uri,
+                ];
+            })
+            ->values()
+            ->all();
+
         return [
             'active' => $active,
             'arrived_at' => $signals?->arrived_at,
@@ -77,6 +103,7 @@ class MandaditosDeliverySignals
                 ? URL::temporarySignedRoute('mandaditos.tracking', now()->addHours(2), ['id' => $order->public_id])
                 : null,
             'dwell_seconds' => $this->dwellSeconds($order->company_uuid),
+            'proofs' => $proofs,
         ];
     }
 
