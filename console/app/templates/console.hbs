@@ -1,5 +1,13 @@
-{{page-title (t "app.name")}}
 <Layout::Container>
+    <div class="mandaditos-quick-bar" role="navigation" aria-label="Accesos rápidos Mandaditos">
+        <span class="mandaditos-quick-brand">Mandaditos Huejuquilla</span>
+        <div class="mandaditos-quick-links">
+            <a href="/fleet-ops/operations/orders" class="mandaditos-quick-btn">📦 Pedidos</a>
+            <a href="/fleet-ops/management/drivers" class="mandaditos-quick-btn">🛵 Repartidores</a>
+            <a href="/mandaditos-whatsapp.html" target="_blank" rel="noopener" class="mandaditos-quick-btn">💬 WhatsApp</a>
+            <a href="/mandaditos-reportes.html" target="_blank" rel="noopener" class="mandaditos-quick-btn">📊 Reportes</a>
+        </div>
+    </div>
     <Layout::Header
         @brand={{@model}}
         @menuItems={{this.menuItems}}
