@@ -1,7 +1,14 @@
 app:
   name: Mandaditos Huejuquilla
 
+mandaditos:
+  orders: Orders
+  drivers: Drivers
+  whatsapp: WhatsApp
+  reports: Reports
+
 common:
+  search-input: Search...
   new: New
   create: Create
   add: Add
