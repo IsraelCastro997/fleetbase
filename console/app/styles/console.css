@@ -325,3 +325,9 @@ body[data-theme='dark'] .oauth-provider-google .oauth-provider-logo-google svg {
     width: 14px;
     height: 14px;
 }
+
+/* Mantener visible el botón "Operación" del header en pantallas estrechas */
+nav[aria-label="Extension navigation"],
+[role="menubar"][aria-label="Extension navigation"] {
+    display: flex !important;
+}

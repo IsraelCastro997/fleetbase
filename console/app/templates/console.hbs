@@ -3,8 +3,13 @@
         <span class="mandaditos-quick-brand">Mandaditos Huejuquilla</span>
         <div class="mandaditos-quick-links">
             <a href="/fleet-ops?layout=table" class="mandaditos-quick-btn">📦 {{t "mandaditos.orders"}}</a>
-            <a href="/fleet-ops/management/drivers" class="mandaditos-quick-btn">🛵 {{t "mandaditos.drivers"}}</a>
-            <a href="/mandaditos-whatsapp.html" target="_blank" rel="noopener" class="mandaditos-quick-btn">💬 {{t "mandaditos.whatsapp"}}</a>
+            <a href="/fleet-ops/manage/drivers" class="mandaditos-quick-btn">🛵 {{t "mandaditos.drivers"}}</a>
+            <a href="/mandaditos-whatsapp.html" target="_blank" rel="noopener" class="mandaditos-quick-btn">
+                💬 {{t "mandaditos.whatsapp"}}
+                {{#if this.pendingWhatsappCount}}
+                    <span class="ml-1 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-green-600 rounded-full">{{this.pendingWhatsappCount}}</span>
+                {{/if}}
+            </a>
             <a href="/mandaditos-reportes.html" target="_blank" rel="noopener" class="mandaditos-quick-btn">📊 {{t "mandaditos.reports"}}</a>
             <a href="/mandaditos-configuracion.html" target="_blank" rel="noopener" class="mandaditos-quick-btn">⚙️ {{t "mandaditos.settings"}}</a>
         </div>
@@ -29,8 +34,8 @@
         @brand={{@model}}
         @user={{this.user}}
         @organizations={{this.organizations}}
-        @menuItems={{this.menuItems}}
-        @extensions={{this.extensions}}
+        @menuItems={{this.visibleMenuItems}}
+        @extensions={{this.visibleExtensions}}
         @onAction={{this.onAction}}
     />
 </Layout::Container>

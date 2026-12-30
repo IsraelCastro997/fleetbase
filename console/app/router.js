@@ -111,9 +111,9 @@ Router.map(function () {
             path: 'ai'
         });
 
-        this.mount('@fleetbase/dev-engine', {
-            as: 'developers',
-            path: 'developers'
+        this.mount('@fleetbase/iam-engine', {
+            as: 'iam',
+            path: 'iam'
         });
 
         this.mount('@fleetbase/fleetops-engine', {
@@ -121,14 +121,9 @@ Router.map(function () {
             path: 'fleet-ops'
         });
 
-        this.mount('@fleetbase/iam-engine', {
-            as: 'iam',
-            path: 'iam'
-        });
-
-        this.mount('@fleetbase/registry-bridge-engine', {
-            as: 'extensions',
-            path: 'extensions'
+        this.mount('@fleetbase/dev-engine', {
+            as: 'developers',
+            path: 'developers'
         });
 
         this.mount('@fleetbase/ledger-engine', {
@@ -136,9 +131,9 @@ Router.map(function () {
             path: 'ledger'
         });
 
-        this.mount('@fleetbase/vroom-engine', {
-            as: 'vroom',
-            path: 'vroom'
+        this.mount('@fleetbase/registry-bridge-engine', {
+            as: 'extensions',
+            path: 'extensions'
         });
 
         this.mount('@fleetbase/storefront-engine', {
@@ -149,6 +144,11 @@ Router.map(function () {
         this.mount('@fleetbase/valhalla-engine', {
             as: 'valhalla',
             path: 'valhalla'
+        });
+
+        this.mount('@fleetbase/vroom-engine', {
+            as: 'vroom',
+            path: 'vroom'
         });
     });
 

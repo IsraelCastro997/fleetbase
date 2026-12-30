@@ -22,15 +22,46 @@ export default class ConsoleController extends Controller {
     @tracked menuItems = [];
     @tracked userMenuItems = [];
     @tracked organizationMenuItems = [];
+    @tracked pendingWhatsappCount = 0;
+
+    constructor() {
+        super(...arguments);
+        this.refreshPendingWhatsapp();
+        this._waTimer = setInterval(() => this.refreshPendingWhatsapp(), 20000);
+    }
+
+    willDestroy() {
+        super.willDestroy(...arguments);
+        if (this._waTimer) clearInterval(this._waTimer);
+    }
+
+    async refreshPendingWhatsapp() {
+        if (!this.session?.isAuthenticated) return;
+        try {
+            const res = await this.fetch.get('mandaditos/conversations');
+            const list = res?.conversations ?? [];
+            this.pendingWhatsappCount = list.filter((c) => c.step === 'quote' || c.step === 'confirmation' || c.paused).length;
+        } catch {
+            // ignore transient polling errors
+        }
+    }
 
     get currentRouteClass() {
         return dasherize(this.router.currentRouteName.replace(/\./g, ' '));
     }
 
     get visibleMenuItems() {
-        const hidden = new Set(['storefront', 'developers', 'iam', 'ledger']);
+        const hidden = new Set(['storefront', 'developers', 'iam', 'ledger', 'extensions', 'users', 'groups', 'roles']);
         return (this.menuItems ?? []).filter((item) => {
             const key = String(item?.route ?? item?.slug ?? item?.title ?? '').toLowerCase();
+            return ![...hidden].some((h) => key.includes(h));
+        });
+    }
+
+    get visibleExtensions() {
+        const hidden = new Set(['storefront', 'developers', 'iam', 'ledger', 'extensions', 'users', 'groups', 'roles']);
+        return (this.extensions ?? []).filter((ext) => {
+            const key = String(ext?.route ?? ext?.slug ?? ext?.name ?? ext?.title ?? '').toLowerCase();
             return ![...hidden].some((h) => key.includes(h));
         });
     }

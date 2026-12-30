@@ -5,129 +5,230 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WhatsApp · Mandaditos Huejuquilla</title>
 <style>
-:root{--bg:#0b1120;--panel:#111827;--card:#1e293b;--border:#263245;--text:#f8fafc;--muted:#94a3b8;--wa:#22c55e;--accent:#fbbf24;--red:#ef4444;--in:#1e293b;--out:#064e3b}
+:root{--bg:#0b1120;--panel:#111827;--card:#1e293b;--card-2:#162033;--border:#263245;--text:#f8fafc;--muted:#94a3b8;--wa:#22c55e;--wa-dark:#16a34a;--accent:#fbbf24;--blue:#38bdf8;--red:#ef4444;--in:#1e293b;--out:#064e3b}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--border);flex-shrink:0}
-.brand{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--wa);font-size:15px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--wa);font-size:15px}
+.brand small{font-weight:600;color:var(--muted);font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.06)}
 nav{display:flex;gap:8px;flex-wrap:wrap}
-nav a,nav button{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--border);color:var(--text);text-decoration:none;font-size:12px;font-weight:600;cursor:pointer}
-nav a:hover,nav button:hover{border-color:var(--accent)}
-.banner{padding:8px 18px;font-size:13px;font-weight:600;display:none}
+nav a,nav button{padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--text);text-decoration:none;font-size:12px;font-weight:600;cursor:pointer;transition:.15s}
+nav a:hover,nav button:hover{border-color:var(--accent);background:rgba(255,255,255,.11)}
+.banner{padding:9px 18px;font-size:13px;font-weight:600;display:none}
 .banner.err{display:block;background:rgba(239,68,68,.16);color:#fca5a5;border-bottom:1px solid rgba(239,68,68,.4)}
 .banner.ok{display:block;background:rgba(34,197,94,.16);color:#86efac;border-bottom:1px solid rgba(34,197,94,.4)}
-.shell{flex:1;display:grid;grid-template-columns:280px 1fr 340px;min-height:0}
-@media(max-width:1024px){.shell{grid-template-columns:1fr;overflow:auto}}
+.shell{flex:1;display:grid;grid-template-columns:280px 1fr 400px;min-height:0}
+@media(max-width:1100px){.shell{grid-template-columns:1fr;overflow:auto}}
 .col{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--border)}
 .col:last-child{border-right:none}
 .col-head{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--panel)}
 .col-head h2{margin:0;font-size:14px;font-weight:700}
 .list{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
-.conv{padding:10px 12px;border-radius:12px;border:1px solid transparent;background:rgba(255,255,255,.03);cursor:pointer;text-align:left;color:var(--text)}
+.conv{padding:10px 12px;border-radius:12px;border:1px solid transparent;background:rgba(255,255,255,.03);cursor:pointer;text-align:left;color:var(--text);transition:.15s}
 .conv:hover{background:rgba(255,255,255,.07)}
 .conv.active{background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.45)}
 .conv-top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700;font-size:13px}
-.conv-sub{font-size:12px;color:var(--muted);margin-top:3px}
-.badge{font-size:10px;padding:2px 7px;border-radius:999px;font-weight:700;background:rgba(251,191,36,.16);color:var(--accent)}
+.conv-sub{font-size:12px;color:var(--muted);margin-top:3px;display:flex;justify-content:space-between;gap:6px}
+.badge{font-size:10px;padding:2px 8px;border-radius:999px;font-weight:700;background:rgba(251,191,36,.16);color:var(--accent);white-space:nowrap}
 .badge.bot{background:rgba(34,197,94,.16);color:#86efac}
 .badge.human{background:rgba(239,68,68,.18);color:#fca5a5}
+.badge.ready{background:rgba(56,189,248,.18);color:#7dd3fc}
 .messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;background:#080d18}
-.bubble{max-width:80%;padding:10px 14px;border-radius:14px;font-size:13px;line-height:1.45;white-space:pre-wrap}
-.bubble.in{align-self:flex-start;background:var(--in);border:1px solid var(--border)}
-.bubble.out{align-self:flex-end;background:var(--out);border:1px solid rgba(34,197,94,.3)}
+.bubble{max-width:82%;padding:10px 14px;border-radius:14px;font-size:13px;line-height:1.45;white-space:pre-wrap}
+.bubble.in{align-self:flex-start;background:var(--in);border:1px solid var(--border);border-bottom-left-radius:4px}
+.bubble.out{align-self:flex-end;background:var(--out);border:1px solid rgba(34,197,94,.3);border-bottom-right-radius:4px}
 .bubble-meta{font-size:10px;color:var(--muted);margin-top:4px}
 .composer{padding:12px;border-top:1px solid var(--border);background:var(--panel);display:grid;gap:8px}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-input,select,textarea{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:13px;font-family:inherit}
-textarea{min-height:68px;resize:vertical}
-.btn{padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-weight:700;font-size:12px;cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,textarea{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:13px;font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--wa)}
+textarea{min-height:60px;resize:vertical}
+.btn{padding:9px 13px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-weight:700;font-size:12px;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn:hover:not(:disabled){filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.primary{background:var(--wa);border-color:var(--wa);color:#052e16}
 .btn.accent{background:var(--accent);border-color:var(--accent);color:#0f172a}
+.btn.blue{background:var(--blue);border-color:var(--blue);color:#082f49}
 .btn.danger{background:rgba(239,68,68,.18);border-color:rgba(239,68,68,.5);color:#fca5a5}
+.btn.full{width:100%;padding:11px 14px;font-size:13px}
 .tabs{display:flex;border-bottom:1px solid var(--border);background:var(--panel)}
 .tab{flex:1;padding:10px 6px;border:none;background:transparent;color:var(--muted);font-weight:700;font-size:12px;cursor:pointer;border-bottom:2px solid transparent}
 .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
 .pane{flex:1;overflow-y:auto;padding:14px;display:none;flex-direction:column;gap:12px}
 .pane.active{display:flex}
-label{display:grid;gap:4px;font-size:11px;font-weight:700;color:var(--muted)}
+label{display:grid;gap:5px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
 .empty{color:var(--muted);font-size:13px;text-align:center;padding:32px 12px}
+.stepper{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.step{padding:8px 6px;border-radius:10px;border:1px solid var(--border);background:var(--card-2);text-align:center;font-size:11px;font-weight:700;color:var(--muted)}
+.step.active{border-color:var(--accent);background:rgba(251,191,36,.12);color:var(--accent)}
+.step.done{border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.12);color:#86efac}
+.card{padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--card-2);display:flex;flex-direction:column;gap:10px}
+.card.highlight{border-color:rgba(34,197,94,.5);background:rgba(34,197,94,.08)}
+.card.warn{border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.08)}
+.card-title{font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px}
+.summary-item{background:rgba(255,255,255,.03);padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.05)}
+.summary-item span{display:block;font-size:10px;color:var(--muted);margin-bottom:2px}
+.price-hero{font-size:26px;font-weight:900;color:#86efac;letter-spacing:-.02em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:.15s}
+.chip:hover{border-color:var(--accent)}
+.chip.selected{border-color:var(--wa);background:rgba(34,197,94,.18);color:#dcfce7}
+.chip .num{width:18px;height:18px;border-radius:999px;background:var(--wa);color:#052e16;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
+.hint{font-size:11px;color:var(--muted);line-height:1.4;margin:0}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand">💬 Bandeja WhatsApp · Mandaditos Huejuquilla</div>
+  <div class="brand">💬 Bandeja WhatsApp · Mandaditos Huejuquilla <small id="api-badge">Conectando...</small></div>
   <nav>
     <a href="/fleet-ops?layout=table">📦 Pedidos</a>
-    <a href="/fleet-ops/management/drivers">🛵 Repartidores</a>
+    <a href="/fleet-ops/manage/drivers">🛵 Repartidores</a>
     <a href="/mandaditos-reportes.html">📊 Reportes</a>
     <a href="/mandaditos-configuracion.html">⚙️ Configuración</a>
     <button id="refresh">↻ Actualizar</button>
   </nav>
 </header>
 <div id="notice" class="banner"></div>
+
 <div class="shell">
+  <!-- Columna 1: Lista de conversaciones -->
   <aside class="col">
     <div class="col-head">
-      <h2>Conversaciones</h2>
+      <h2>Solicitudes WhatsApp</h2>
       <span class="badge" id="conv-count">0</span>
     </div>
     <div class="list" id="conv-list"><div class="empty">Cargando conversaciones...</div></div>
   </aside>
 
+  <!-- Columna 2: Chat en vivo -->
   <section class="col">
     <div class="col-head">
       <div>
         <h2 id="chat-title">Selecciona una conversación</h2>
-        <div class="conv-sub" id="chat-meta"></div>
+        <div class="conv-sub" id="chat-meta">Elige un cliente a la izquierda para atender su pedido.</div>
       </div>
-      <div class="row">
-        <button class="btn danger" id="btn-takeover">Pausar bot (Tomar chat)</button>
-        <button class="btn primary" id="btn-release">Reactivar bot</button>
+      <div class="row" id="bot-controls" style="display:none">
+        <button class="btn danger" id="btn-takeover">⏸ Pausar bot</button>
+        <button class="btn primary" id="btn-release">▶ Reactivar bot</button>
       </div>
     </div>
-    <div class="messages" id="messages"><div class="empty">Elige una conversación a la izquierda o simula un mensaje en la pestaña "Pruebas".</div></div>
+    <div class="messages" id="messages"><div class="empty">Elige una conversación a la izquierda o usa "🧪 Simular pedido" para probar el flujo.</div></div>
     <div class="composer">
-      <textarea id="reply-text" placeholder="Escribe una respuesta para el cliente..."></textarea>
+      <textarea id="reply-text" placeholder="Escribe un mensaje directo al cliente..."></textarea>
       <div class="row">
-        <button class="btn primary" id="btn-reply">Enviar respuesta</button>
-        <button class="btn" id="btn-confirm-voice">Pedir confirmación de nota de voz</button>
+        <button class="btn primary" id="btn-reply">Enviar mensaje</button>
+        <button class="btn" id="btn-confirm-voice" title="Usa el texto de arriba como transcripción de nota de voz">🎤 Enviar transcripción</button>
       </div>
     </div>
   </section>
 
+  <!-- Columna 3: Flujo guiado de 1 sola pantalla -->
   <aside class="col">
     <div class="tabs">
-      <button class="tab active" data-tab="order">📦 Pedido</button>
+      <button class="tab active" data-tab="order">⚡ Atender pedido</button>
       <button class="tab" data-tab="sub">🔄 Sustitución</button>
-      <button class="tab" data-tab="sim">🧪 Pruebas</button>
+      <button class="tab" data-tab="sim">🧪 Simulador</button>
     </div>
+
     <div class="pane active" id="pane-order">
-      <label>Tiendas (en orden de compra)<select id="stores" multiple size="3"></select></label>
-      <label>Domicilio de entrega<select id="dropoff"></select></label>
-      <label>Cliente / Negocio registrado (opcional)<select id="customer"></select></label>
-      <label>Productos y cantidades confirmados<textarea id="products" placeholder="Ej. 2 litros de leche, 1 kilo de tortillas"></textarea></label>
-      <button class="btn accent" id="btn-create-order">Crear borrador de pedido</button>
-      <hr style="border-color:var(--border);width:100%">
-      <label>Enviar cotización de pedido (ID público)<input id="quote-order-id" placeholder="order_..."></label>
-      <button class="btn" id="btn-send-quote">Enviar cotización al cliente</button>
+      <div id="order-empty" class="empty">Selecciona una conversación para ver qué paso sigue.</div>
+      <div id="order-flow" style="display:none;flex-direction:column;gap:12px">
+        <!-- Stepper visual -->
+        <div class="stepper">
+          <div class="step" id="st-1">1. Pedido</div>
+          <div class="step" id="st-2">2. Cotizar</div>
+          <div class="step" id="st-3">3. En reparto</div>
+        </div>
+
+        <!-- Resumen automático extraído del chat -->
+        <div class="card">
+          <div class="card-title">
+            <span>Resumen del cliente</span>
+            <span class="badge ready" id="conv-folio">—</span>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-item"><span>Cliente</span><strong id="sum-name">—</strong></div>
+            <div class="summary-item"><span>Efectivo</span><strong id="sum-cash">—</strong></div>
+            <div class="summary-item" style="grid-column:span 2"><span>Tienda(s) mencionadas</span><strong id="sum-stores">—</strong></div>
+            <div class="summary-item" style="grid-column:span 2"><span>Dirección / Referencias</span><strong id="sum-address">—</strong></div>
+          </div>
+        </div>
+
+        <!-- PASO 1: Crear pedido y cotizar en 1 clic -->
+        <div class="card warn" id="card-step-1">
+          <div class="card-title"><span>Paso 1: Confirma ruta y productos</span></div>
+          <label>Tiendas (haz clic en orden de compra)</label>
+          <div class="chips" id="store-chips"></div>
+          <label>Domicilio de entrega
+            <select id="dropoff"></select>
+          </label>
+          <label>Negocio registrado (opcional)
+            <select id="customer"></select>
+          </label>
+          <label>Productos (1 por línea o separados por coma)
+            <textarea id="products" placeholder="Ej. 2 kilos de tortillas, 1 coca de 2 litros"></textarea>
+          </label>
+          <button class="btn accent full" id="btn-create-and-quote">⚡ Crear pedido y calcular tarifa</button>
+        </div>
+
+        <!-- PASO 2: Enviar cotización al cliente (sin copiar ningún ID) -->
+        <div class="card highlight" id="card-step-2" style="display:none">
+          <div class="card-title">
+            <span>Paso 2: Tarifa lista para el cliente</span>
+            <span class="badge bot" id="order-id-badge">—</span>
+          </div>
+          <div class="price-hero" id="quoted-price">—</div>
+          <p class="hint" id="quote-hint">Envía este total al cliente por WhatsApp. En cuanto responda <strong>SÍ</strong>, el pedido quedará confirmado para reparto.</p>
+          <button class="btn primary full" id="btn-send-quote">📤 Enviar cotización por WhatsApp</button>
+          <a class="btn full" id="link-open-order-2" href="/fleet-ops">🗺️ Ver o ajustar tarifa en Fleet-Ops</a>
+        </div>
+
+        <!-- PASO 3: Esperando confirmación / En reparto -->
+        <div class="card highlight" id="card-step-3" style="display:none">
+          <div class="card-title">
+            <span id="step-3-title">✅ Pedido en proceso</span>
+            <span class="badge bot" id="order-id-badge-3">—</span>
+          </div>
+          <p class="hint" id="step-3-desc">El pedido ya fue creado y vinculado a esta conversación.</p>
+          <a class="btn blue full" id="link-open-order-3" href="/fleet-ops">🗺️ Abrir pedido en Fleet-Ops</a>
+        </div>
+      </div>
     </div>
+
     <div class="pane" id="pane-sub">
-      <label>Descripción de la opción parecida<input id="sub-desc" placeholder="Ej. Leche entera 1L marca alterna"></label>
-      <label>Precio (MXN, ej. 35.50)<input id="sub-price" type="number" min="0" step="0.01"></label>
-      <label>Fotografía privada (PNG/JPG)<input id="sub-photo" type="file" accept="image/png,image/jpeg"></label>
-      <button class="btn accent" id="btn-substitute">Pedir aprobación de sustitución</button>
+      <div class="card">
+        <div class="card-title">Proponer sustitución de producto</div>
+        <p class="hint">Solo disponible cuando el repartidor está <strong>En tienda</strong> o <strong>Comprando</strong>.</p>
+        <label>Descripción de la alternativa<input id="sub-desc" placeholder="Ej. Leche entera 1L marca alterna"></label>
+        <label>Precio del producto (MXN)<input id="sub-price" type="number" min="0" step="0.01" placeholder="35.50"></label>
+        <label>Foto privada (PNG/JPG)<input id="sub-photo" type="file" accept="image/png,image/jpeg"></label>
+        <button class="btn accent full" id="btn-substitute">📤 Pedir aprobación al cliente</button>
+      </div>
     </div>
+
     <div class="pane" id="pane-sim">
-      <p class="conv-sub">Simula un mensaje entrante de WhatsApp en local para probar el flujo completo sin proveedor externo.</p>
-      <label>Teléfono del cliente<input id="sim-phone" value="524571000001"></label>
-      <label>Mensaje entrante<textarea id="sim-body" placeholder="Hola, quiero 2 cocas de la tienda del centro"></textarea></label>
-      <button class="btn primary" id="btn-simulate">Recibir mensaje de prueba</button>
+      <div class="card">
+        <div class="card-title">Simular cliente de WhatsApp</div>
+        <p class="hint">Para simular una conversación completa de 6 pasos desde tu terminal sin proveedor externo, ejecuta:</p>
+        <code style="font-size:11px;background:#080d18;padding:8px;border-radius:8px;display:block;color:#86efac">.\scripts\simular-whatsapp.ps1</code>
+        <p class="hint">Luego pulsa <strong>↻ Actualizar</strong> arriba para ver la solicitud recién llegada aquí.</p>
+      </div>
     </div>
   </aside>
 </div>
+
 <script src="/js/whatsapp-inbox-service.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+let apiHost = 'http://127.0.0.1:8000';
+let inbox = null;
+let conversations = [];
+let allPlaces = [];
+let selectedStoreIds = [];
+let activeId = null;
+let activeOrderId = null;
+
 function getToken() {
   try {
     const raw = localStorage.getItem('ember_simple_auth-session');
@@ -138,9 +239,35 @@ function getToken() {
   } catch {}
   return '';
 }
-const inbox = new WhatsAppInboxService({ apiBase: 'http://127.0.0.1:8000/int/v1/mandaditos/conversations', getToken });
-let conversations = [];
-let activeId = null;
+
+async function initApiHost() {
+  try {
+    const res = await fetch('/fleetbase.config.json', { cache: 'no-cache' });
+    if (res.ok) {
+      const cfg = await res.json();
+      if (cfg?.API_HOST) apiHost = String(cfg.API_HOST).replace(/\/$/, '');
+    }
+  } catch {}
+  $('api-badge').textContent = apiHost.replace(/^https?:\/\//, '');
+  inbox = new WhatsAppInboxService({ apiBase: apiHost + '/int/v1/mandaditos/conversations', getToken });
+}
+
+async function apiRequest(path, body) {
+  const response = await fetch(apiHost + path, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      Authorization: 'Bearer ' + getToken(),
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.errors?.[0] || data.error || data.message || 'No se pudo completar la operación');
+  }
+  return data;
+}
 
 function notify(text, kind) {
   const el = $('notice');
@@ -148,6 +275,7 @@ function notify(text, kind) {
   el.className = 'banner ' + (kind || 'ok');
   el.textContent = text;
 }
+
 async function run(task, okMsg) {
   try {
     notify('');
@@ -157,6 +285,7 @@ async function run(task, okMsg) {
     notify(e.message || 'Error inesperado', 'err');
   }
 }
+
 document.querySelectorAll('.tab').forEach((btn) => {
   btn.onclick = () => {
     document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
@@ -165,110 +294,290 @@ document.querySelectorAll('.tab').forEach((btn) => {
     $('pane-' + btn.dataset.tab).classList.add('active');
   };
 });
+
+function parseProducts(text) {
+  const list = [];
+  for (const raw of String(text || '').split(/[\n,]+/)) {
+    const item = raw.trim();
+    if (!item) continue;
+    const m = item.match(/^(\d+)\s+(.+)$/);
+    if (m) list.push({ quantity: Math.max(1, parseInt(m[1], 10)), name: m[2].trim() });
+    else list.push({ quantity: 1, name: item });
+  }
+  return list;
+}
+
+function formatMoney(cents) {
+  if (typeof cents !== 'number' || !Number.isFinite(cents)) return '—';
+  return '$' + (cents / 100).toFixed(2) + ' MXN';
+}
+
+function renderStoreChips() {
+  const wrap = $('store-chips');
+  wrap.innerHTML = '';
+  if (!allPlaces.length) {
+    wrap.innerHTML = '<span class="hint">No hay lugares registrados en Fleet-Ops.</span>';
+    return;
+  }
+  allPlaces.forEach((p) => {
+    const id = p.public_id || p.id;
+    const idx = selectedStoreIds.indexOf(id);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip' + (idx >= 0 ? ' selected' : '');
+    chip.innerHTML = (idx >= 0 ? `<span class="num">${idx + 1}</span>` : '') + `<span>${p.name || id}</span>`;
+    chip.onclick = () => {
+      const i = selectedStoreIds.indexOf(id);
+      if (i >= 0) selectedStoreIds.splice(i, 1);
+      else selectedStoreIds.push(id);
+      renderStoreChips();
+    };
+    wrap.appendChild(chip);
+  });
+}
+
+function stepLabel(step) {
+  const map = {
+    products: 'Pidiendo productos',
+    stores: 'Pidiendo tiendas',
+    address: 'Pidiendo dirección',
+    name: 'Pidiendo nombre',
+    cash: 'Pidiendo efectivo',
+    review: 'Confirmando datos',
+    quote: 'Listo para cotizar',
+    confirmation: 'Esperando SÍ del cliente',
+    active: 'En reparto',
+    rating: 'Esperando calificación',
+    finished: 'Finalizado',
+  };
+  return map[step] || step || 'Activa';
+}
+
 function renderList() {
   $('conv-count').textContent = conversations.length;
   if (!conversations.length) {
-    $('conv-list').innerHTML = '<div class="empty">No hay conversaciones todavía. Usa la pestaña "🧪 Pruebas" para simular un cliente.</div>';
+    $('conv-list').innerHTML = '<div class="empty">Sin solicitudes aún.<br>Ejecuta <code>.\\scripts\\simular-whatsapp.ps1</code> y pulsa Actualizar.</div>';
     return;
   }
   $('conv-list').innerHTML = '';
   conversations.forEach((c) => {
     const btn = document.createElement('button');
     btn.className = 'conv' + (c.uuid === activeId ? ' active' : '');
-    const paused = c.bot_paused || c.handoff_at;
-    btn.innerHTML = `<div class="conv-top"><span>${c.phone || c.uuid}</span><span class="badge ${paused ? 'human' : 'bot'}">${paused ? 'Humano' : 'Bot'}</span></div><div class="conv-sub">${c.label || c.status || 'Activa'}</div>`;
+    const paused = Boolean(c.paused);
+    const ready = c.step === 'quote' || c.step === 'confirmation';
+    const badgeClass = paused ? 'human' : (ready ? 'ready' : 'bot');
+    const badgeText = paused ? 'Humano' : (ready ? 'Atender' : 'Bot');
+    btn.innerHTML = `<div class="conv-top"><span>+${c.phone || c.uuid}</span><span class="badge ${badgeClass}">${badgeText}</span></div><div class="conv-sub"><span>${c.folio || ''}</span><span>${stepLabel(c.step)}</span></div>`;
     btn.onclick = () => { activeId = c.uuid; renderList(); run(() => loadConversation(c.uuid)); };
     $('conv-list').appendChild(btn);
   });
 }
+
+async function renderGuidedPanel(conv, orderId) {
+  $('order-empty').style.display = 'none';
+  $('order-flow').style.display = 'flex';
+  activeOrderId = orderId || null;
+
+  let draft = {};
+  try { draft = typeof conv.draft === 'string' ? JSON.parse(conv.draft || '{}') : (conv.draft || {}); } catch {}
+
+  $('conv-folio').textContent = conv.folio || '—';
+  $('sum-name').textContent = draft.name || 'Sin nombre';
+  $('sum-cash').textContent = draft.cash_cents ? formatMoney(draft.cash_cents) : 'Sin indicar';
+  $('sum-stores').textContent = draft.stores || 'Sin indicar';
+  $('sum-address').textContent = draft.address || 'Sin indicar';
+
+  if (draft.products && !$('products').value.trim()) {
+    $('products').value = draft.products;
+  }
+
+  // Pre-select matching store & destination if nothing selected yet
+  if (!selectedStoreIds.length && allPlaces.length) {
+    const match = allPlaces.find((p) => draft.stores && String(p.name || '').toLowerCase().includes(String(draft.stores).toLowerCase()))
+      || allPlaces.find((p) => /tienda/i.test(p.name || ''))
+      || allPlaces[0];
+    if (match) selectedStoreIds = [match.public_id || match.id];
+    renderStoreChips();
+  }
+  if (!$('dropoff').value && allPlaces.length > 1) {
+    const dest = allPlaces.find((p) => !selectedStoreIds.includes(p.public_id || p.id) && /destino/i.test(p.name || ''))
+      || allPlaces.find((p) => !selectedStoreIds.includes(p.public_id || p.id));
+    if (dest) $('dropoff').value = dest.public_id || dest.id;
+  }
+
+  // Determine active step
+  const s1 = $('st-1'), s2 = $('st-2'), s3 = $('st-3');
+  [s1, s2, s3].forEach((el) => el.className = 'step');
+  $('card-step-1').style.display = 'none';
+  $('card-step-2').style.display = 'none';
+  $('card-step-3').style.display = 'none';
+
+  if (!orderId) {
+    s1.classList.add('active');
+    $('card-step-1').style.display = 'flex';
+    return;
+  }
+
+  // Order exists: check its current rate
+  s1.classList.add('done');
+  let rateData = null;
+  try {
+    rateData = await apiRequest('/int/v1/mandaditos/orders/' + encodeURIComponent(orderId) + '/rates');
+  } catch {}
+  const currentRate = rateData?.current;
+  const orderLink = '/fleet-ops/' + encodeURIComponent(orderId);
+  $('link-open-order-2').href = orderLink;
+  $('link-open-order-3').href = orderLink;
+
+  if (conv.step === 'active' || conv.step === 'rating' || conv.step === 'finished' || currentRate?.action === 'confirmed') {
+    s2.classList.add('done');
+    s3.classList.add('active');
+    $('order-id-badge-3').textContent = orderId;
+    $('step-3-title').textContent = currentRate?.action === 'confirmed'
+      ? `✅ Confirmado (${formatMoney(currentRate.amount_cents)})`
+      : '✅ Pedido activo';
+    $('step-3-desc').textContent = conv.step === 'confirmation'
+      ? 'Cotización enviada. Esperando que el cliente responda SÍ por WhatsApp.'
+      : 'El pedido está confirmado y listo en Fleet-Ops.';
+    $('card-step-3').style.display = 'flex';
+    return;
+  }
+
+  // Step 2: show quote & send button
+  s2.classList.add('active');
+  $('order-id-badge').textContent = orderId;
+  $('quoted-price').textContent = currentRate ? formatMoney(currentRate.amount_cents) : 'Sin cotizar aún';
+  $('btn-send-quote').textContent = currentRate
+    ? `📤 Enviar cotización (${formatMoney(currentRate.amount_cents)}) al cliente`
+    : '⚡ Cotizar y enviar al cliente';
+  $('card-step-2').style.display = 'flex';
+}
+
 async function loadConversation(id) {
   if (!id) return;
   const data = await inbox.getConversation(id);
   const conv = data.conversation || data;
-  $('chat-title').textContent = conv.phone || conv.uuid;
-  $('chat-meta').textContent = `${conv.bot_paused ? 'Bot en pausa (atención humana)' : 'Bot activo'} · Etiqueta: ${conv.label || 'Sin etiqueta'}`;
-  const msgs = data.messages || conv.messages || [];
+  $('chat-title').textContent = `+${conv.phone || conv.uuid} · ${conv.folio || ''}`;
+  $('chat-meta').textContent = `${conv.paused ? 'Atención humana (bot pausado)' : 'Bot activo'} · ${stepLabel(conv.step)}`;
+  $('bot-controls').style.display = 'flex';
+  $('btn-takeover').style.display = conv.paused ? 'none' : 'inline-flex';
+  $('btn-release').style.display = conv.paused ? 'inline-flex' : 'none';
+
+  const msgs = data.messages || [];
   $('messages').innerHTML = msgs.length ? '' : '<div class="empty">Sin mensajes en esta conversación.</div>';
   msgs.forEach((m) => {
     const div = document.createElement('div');
-    const isOut = m.direction === 'outbound' || m.sender === 'admin' || m.sender === 'bot';
+    const isOut = m.direction === 'out' || m.direction === 'outbound';
     div.className = 'bubble ' + (isOut ? 'out' : 'in');
-    div.textContent = m.body || m.text || JSON.stringify(m);
+    div.textContent = m.body || '';
     const meta = document.createElement('div');
     meta.className = 'bubble-meta';
-    meta.textContent = `${m.sender || m.direction || ''} · ${m.created_at || ''}`;
+    meta.textContent = `${isOut ? 'Mandaditos' : 'Cliente'} · ${m.status || ''} · ${m.created_at || ''}`;
     div.appendChild(meta);
     $('messages').appendChild(div);
   });
   $('messages').scrollTop = $('messages').scrollHeight;
+
+  $('products').value = '';
+  selectedStoreIds = [];
+  await renderGuidedPanel(conv, data.order_id);
 }
+
 async function loadAll() {
   const [listData, opts] = await Promise.all([inbox.listConversations(), inbox.getOptions()]);
-  conversations = listData.conversations || listData.data || (Array.isArray(listData) ? listData : []);
+  conversations = listData.conversations || [];
+  allPlaces = opts.places || [];
   if (!activeId && conversations[0]) activeId = conversations[0].uuid;
   renderList();
+  renderStoreChips();
+
   const fill = (id, items, emptyLabel) => {
     const sel = $(id);
-    sel.innerHTML = emptyLabel ? `<option value="">${emptyLabel}</option>` : '';
+    sel.innerHTML = `<option value="">${emptyLabel}</option>`;
     (items || []).forEach((it) => {
       const o = document.createElement('option');
-      o.value = it.id || it.uuid;
-      o.textContent = it.name || it.label || it.public_id;
+      o.value = it.public_id || it.id;
+      o.textContent = it.name || it.public_id;
       sel.appendChild(o);
     });
   };
-  fill('stores', opts.places || []);
-  fill('dropoff', opts.places || [], '— Selecciona domicilio —');
+  fill('dropoff', allPlaces, '— Selecciona domicilio —');
   fill('customer', opts.customers || [], '— Cliente sin registro —');
+
   if (activeId) await loadConversation(activeId);
 }
+
 $('refresh').onclick = () => run(loadAll, 'Bandeja actualizada');
 $('btn-takeover').onclick = () => run(async () => {
-  if (!activeId) throw new Error('Selecciona una conversación');
-  await inbox.sendAction(activeId, { action: 'takeover' });
+  await inbox.sendAction(activeId, { action: 'pause' });
   await loadAll();
-}, 'Bot pausado: ahora atiendes manualmente');
+}, 'Bot pausado: ahora atiendes tú');
+
 $('btn-release').onclick = () => run(async () => {
-  if (!activeId) throw new Error('Selecciona una conversación');
-  await inbox.sendAction(activeId, { action: 'release' });
+  await inbox.sendAction(activeId, { action: 'resume' });
   await loadAll();
 }, 'Bot reactivado');
+
 $('btn-reply').onclick = () => run(async () => {
-  if (!activeId) throw new Error('Selecciona una conversación');
   const body = $('reply-text').value.trim();
   if (!body) throw new Error('Escribe un mensaje');
   await inbox.sendAction(activeId, { action: 'reply', body });
   $('reply-text').value = '';
   await loadConversation(activeId);
 }, 'Mensaje enviado');
+
 $('btn-confirm-voice').onclick = () => run(async () => {
-  if (!activeId) throw new Error('Selecciona una conversación');
   const body = $('reply-text').value.trim();
-  await inbox.sendAction(activeId, { action: 'confirm_voice', body });
+  if (!body) throw new Error('Escribe primero la transcripción en la caja de texto');
+  await inbox.sendAction(activeId, { action: 'transcript', body });
+  $('reply-text').value = '';
   await loadConversation(activeId);
-}, 'Solicitud de confirmación enviada');
-$('btn-create-order').onclick = () => run(async () => {
+}, 'Transcripción enviada para confirmación');
+
+$('btn-create-and-quote').onclick = () => run(async () => {
   if (!activeId) throw new Error('Selecciona una conversación');
-  const stores = [...$('stores').selectedOptions].map((o) => o.value);
-  const dropoff = $('dropoff').value;
-  if (!stores.length || !dropoff) throw new Error('Selecciona al menos una tienda y el domicilio de entrega');
+  const destination = $('dropoff').value;
+  const products = parseProducts($('products').value);
+  if (!selectedStoreIds.length || !destination) throw new Error('Selecciona al menos 1 tienda (clic en chip) y el domicilio de entrega');
+  if (selectedStoreIds.includes(destination)) throw new Error('La tienda y el domicilio de entrega deben ser lugares distintos');
+  if (!products.length) throw new Error('Indica al menos un producto');
+
   const res = await inbox.sendAction(activeId, {
     action: 'create_order',
-    stores,
-    dropoff,
-    customer: $('customer').value || null,
-    products: $('products').value.trim(),
+    order: {
+      stores: selectedStoreIds,
+      destination,
+      customer: $('customer').value || null,
+      products,
+    },
   });
-  if (res.order_id) $('quote-order-id').value = res.order_id;
-  await loadConversation(activeId);
-}, 'Borrador de pedido creado');
+  const newOrderId = res.order_id;
+  if (newOrderId) {
+    // Automatically quote rate in the same click
+    await apiRequest('/int/v1/mandaditos/orders/' + encodeURIComponent(newOrderId) + '/rates', {
+      action: 'quote',
+      facts: { products: products.reduce((a, p) => a + p.quantity, 0) },
+      request_key: crypto.randomUUID(),
+    }).catch(() => {});
+  }
+  await loadAll();
+}, 'Pedido creado y cotizado. Ahora pulsa "Enviar cotización por WhatsApp".');
+
 $('btn-send-quote').onclick = () => run(async () => {
-  if (!activeId) throw new Error('Selecciona una conversación');
-  const orderId = $('quote-order-id').value.trim();
-  if (!orderId) throw new Error('Escribe el ID público del pedido');
-  await inbox.sendAction(activeId, { action: 'send_quote', order_id: orderId });
-  await loadConversation(activeId);
-}, 'Cotización enviada al cliente');
+  if (!activeId || !activeOrderId) throw new Error('No hay pedido vinculado');
+  // Ensure a quote exists before sending
+  const rate = await apiRequest('/int/v1/mandaditos/orders/' + encodeURIComponent(activeOrderId) + '/rates');
+  if (!rate?.current) {
+    await apiRequest('/int/v1/mandaditos/orders/' + encodeURIComponent(activeOrderId) + '/rates', {
+      action: 'quote',
+      facts: {},
+      request_key: crypto.randomUUID(),
+    });
+  }
+  await inbox.sendAction(activeId, { action: 'quote', order_id: activeOrderId });
+  await loadAll();
+}, 'Cotización enviada al cliente por WhatsApp');
+
 $('btn-substitute').onclick = () => run(async () => {
   if (!activeId) throw new Error('Selecciona una conversación');
   const file = $('sub-photo').files[0];
@@ -289,15 +598,11 @@ $('btn-substitute').onclick = () => run(async () => {
   });
   await loadConversation(activeId);
 }, 'Solicitud de sustitución enviada');
-$('btn-simulate').onclick = () => run(async () => {
-  const phone = $('sim-phone').value.trim();
-  const body = $('sim-body').value.trim();
-  if (!phone || !body) throw new Error('Escribe teléfono y mensaje');
-  await inbox.simulateIncoming(phone, body);
-  $('sim-body').value = '';
-  await loadAll();
-}, 'Mensaje de prueba recibido');
-run(loadAll);
+
+(async () => {
+  await initApiHost();
+  await run(loadAll);
+})();
 </script>
 </body>
 </html>
