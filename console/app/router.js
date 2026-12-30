@@ -111,9 +111,9 @@ Router.map(function () {
             path: 'ai'
         });
 
-        this.mount('@fleetbase/iam-engine', {
-            as: 'iam',
-            path: 'iam'
+        this.mount('@fleetbase/dev-engine', {
+            as: 'developers',
+            path: 'developers'
         });
 
         this.mount('@fleetbase/fleetops-engine', {
@@ -121,9 +121,9 @@ Router.map(function () {
             path: 'fleet-ops'
         });
 
-        this.mount('@fleetbase/dev-engine', {
-            as: 'developers',
-            path: 'developers'
+        this.mount('@fleetbase/iam-engine', {
+            as: 'iam',
+            path: 'iam'
         });
 
         this.mount('@fleetbase/ledger-engine', {

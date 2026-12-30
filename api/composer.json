@@ -18,7 +18,7 @@
         }
     ],
     "require": {
-        "php": ">=8.2 <8.5",
+        "php": ">=8.2 <8.6",
         "appstract/laravel-opcache": "^4.0",
         "fleetbase/core-api": "^2.0.9",
         "fleetbase/ai": "^0.1.0",
