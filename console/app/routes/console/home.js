@@ -13,7 +13,7 @@ export default class ConsoleHomeRoute extends Route {
     activate() {
         this.sidebar.disable();
     }
-
+  
     deactivate() {
         this.sidebar.enable();
     }
